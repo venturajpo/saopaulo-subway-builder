@@ -1,0 +1,118 @@
+"""Configuração do mapa de São Paulo para o Subway Builder.
+
+Edite os valores aqui e rode `python run.py` de novo para regerar o mapa.
+"""
+from pathlib import Path
+
+# --- Qual área gerar ------------------------------------------------------------
+#   "macrometropole": São Paulo, Campinas, Sorocaba, São José dos Campos, Santos
+#                     e tudo entre elas (~190 x 150 km, ~30 milhões de pessoas)
+#   "rmsp_jundiai":   Região Metropolitana de São Paulo + Jundiaí (mapa mais leve)
+AREA = "macrometropole"
+
+AREAS = {
+    "macrometropole": {
+        "code": "SAO", "name": "São Paulo (Macrometrópole)",
+        "bbox": (-47.62, -24.06, -45.75, -22.70),
+        "min_zoom": 8,
+        "desc": "Macrometrópole Paulista: São Paulo, Campinas, Sorocaba, São José dos Campos, "
+                "Baixada Santista e Jundiaí.",
+    },
+    "rmsp_jundiai": {
+        "code": "SAOJ", "name": "São Paulo + Jundiaí",
+        "bbox": (-47.08, -23.85, -46.15, -23.08),
+        "min_zoom": 9,
+        "desc": "Região Metropolitana de São Paulo e Jundiaí.",
+    },
+}
+_A = AREAS[AREA]
+
+# --- Identidade do mapa -------------------------------------------------------
+CODE = _A["code"]       # código da cidade no jogo (2 a 4 letras maiúsculas)
+NAME = _A["name"]
+COUNTRY = "BR"
+CREATOR = "joao"
+VERSION = "1.0.4"
+DESCRIPTION = (
+    _A["desc"] + " Moradores por setor censitário do Censo 2022 (IBGE); empregos do "
+    "CEMPRE (IBGE) distribuídos pelos endereços do CNEFE 2022 e prédios do OSM; ruas, "
+    "prédios e aeroportos do OpenStreetMap. Dados do mapa © colaboradores do OpenStreetMap (ODbL)."
+)
+
+# --- Área do mapa: [oeste, sul, leste, norte] em graus ------------------------
+BBOX = _A["bbox"]
+INITIAL_VIEW = {"latitude": -23.5505, "longitude": -46.6340, "zoom": 11, "bearing": 0}
+MIN_ZOOM = _A["min_zoom"]
+
+# --- Demanda --------------------------------------------------------------------
+# Fração dos moradores que faz uma viagem diária casa→trabalho/estudo.
+# (No IBGE, ~50% da população da RMSP está ocupada; as cidades do jogo usam
+#  entre 50% e 75% da população como "residents".)
+COMMUTE_RATE = 0.50
+POP_SIZE = 200              # pessoas por "pop" (o jogo usa sempre 200)
+POINT_GRID_M = 600          # tamanho da célula que agrupa setores em pontos de demanda
+ZONE_GRID_M = 2500          # células maiores usadas no modelo de viagens
+TARGET_MEAN_COMMUTE_MIN = 35  # tempo médio de carro casa→trabalho que o modelo calibra
+RANDOM_SEED = 42
+
+# Área construída (m²) assumida para um endereço de trabalho do CNEFE que não cai
+# dentro de nenhum prédio mapeado no OSM. Espécies do CNEFE: 2=domicílio coletivo,
+# 3=agropecuário, 4=ensino, 5=saúde, 6=outras finalidades (comércio, serviços,
+# indústria), 8=religioso.
+FALLBACK_JOB_AREA_M2 = {2: 300, 3: 300, 4: 1500, 5: 800, 6: 150, 8: 200}
+CEMPRE_URL = "https://apisidra.ibge.gov.br/values/t/6450/n6/in%20n3%2035/v/707/p/last"
+
+# --- Aeroportos -----------------------------------------------------------------
+# "jobs" = viagens diárias atraídas pelo aeroporto (funcionários + passageiros),
+# na mesma escala que o jogo usa: ~1.700 por milhão de passageiros/ano
+# (Londres, Dublin e Sapporo no jogo seguem essa proporção).
+# Os terminais são lidos do OpenStreetMap (aeroway=terminal).
+# Passageiros/ano aproximados (2024). Aeroportos fora da área são ignorados.
+AIRPORTS = [
+    {"icao": "SBGR", "iata": "GRU", "name": "Guarulhos", "pax_millions": 44.0},
+    {"icao": "SBSP", "iata": "CGH", "name": "Congonhas", "pax_millions": 23.0},
+    {"icao": "SBKP", "iata": "VCP", "name": "Viracopos", "pax_millions": 12.0},
+    {"icao": "SBMT", "iata": "MTE", "name": "Campo de Marte", "pax_millions": 0.5},
+]
+AIRPORT_JOBS_PER_MILLION_PAX = 1700
+AIRPORT_DECAY_MIN = 60       # passageiros vêm de longe: decaimento bem mais fraco
+
+# --- Profundidade da água ----------------------------------------------------------
+# Sem batimetria detalhada, a profundidade vem da distância até a margem:
+# profundidade = MAX × (1 − e^(−distância/RAMPA)). Vale para mar, rios e represas.
+WATER_MAX_DEPTH_M = 15.0
+WATER_DEPTH_RAMP_M = 150.0      # maior = afunda mais devagar a partir da margem
+WATER_DEPTH_MIN_AREA_M2 = 2000  # lagos/lagoas menores que isso ficam sem profundidade
+# Largura usada para rios que no OSM são só uma linha e não têm `width`.
+# (Os rios grandes, como Tietê e Pinheiros, já têm o contorno desenhado no OSM.)
+RIVER_DEFAULT_WIDTH_M = 15.0
+CANAL_DEFAULT_WIDTH_M = 10.0
+
+# --- Velocidades de carro (km/h, horário de pico em SP) -------------------------
+ROAD_SPEEDS_KMH = {
+    "motorway": 55, "motorway_link": 35, "trunk": 42, "trunk_link": 30,
+    "primary": 28, "primary_link": 25, "secondary": 25, "secondary_link": 22,
+    "tertiary": 22, "tertiary_link": 20, "unclassified": 20, "residential": 18,
+    "living_street": 10, "service": 12,
+}
+PARKING_OVERHEAD_S = 180     # tempo fixo para estacionar/sair da garagem
+
+# --- Mapa (tiles) ---------------------------------------------------------------
+TILE_MIN_ZOOM = 5
+TILE_MAX_ZOOM = 15
+BUILDING_MIN_ZOOM = 12
+DEFAULT_BUILDING_HEIGHT = 6.0
+WORKERS = 6                  # processos em paralelo ao gerar tiles
+
+# --- Pastas ---------------------------------------------------------------------
+ROOT = Path(__file__).resolve().parent
+RAW = ROOT / "data" / "raw"
+WORK = ROOT / "data" / "work" / CODE
+OUT = ROOT / "output" / CODE
+
+OSM_URL = "https://download.geofabrik.de/south-america/brazil/sudeste-latest.osm.pbf"
+SETORES_URL = ("https://ftp.ibge.gov.br/Censos/Censo_Demografico_2022/"
+               "Agregados_por_Setores_Censitarios/malha_com_atributos/setores/gpkg/UF/SP/"
+               "SP_setores_CD2022.gpkg")
+CNEFE_DIR_URL = ("https://ftp.ibge.gov.br/Cadastro_Nacional_de_Enderecos_para_Fins_Estatisticos/"
+                 "Censo_Demografico_2022/Arquivos_CNEFE/CSV/Municipio/35_SP/")
