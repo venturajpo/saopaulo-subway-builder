@@ -33,6 +33,8 @@ NAME = _A["name"]
 COUNTRY = "BR"
 CREATOR = "joao"
 VERSION = "1.0.4"
+REGISTRY_ID = "sao-paulo-macrometropole"  # Map ID no registro do Railyard
+GAME_VERSION_RANGE = ">=1.8.0"            # versões do Subway Builder em que o mapa foi testado
 DESCRIPTION = (
     _A["desc"] + " Moradores por setor censitário do Censo 2022 (IBGE); empregos do "
     "CEMPRE (IBGE) distribuídos pelos endereços do CNEFE 2022 e prédios do OSM; ruas, "

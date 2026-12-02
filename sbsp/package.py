@@ -55,4 +55,10 @@ def run():
             z.write(p, arcname=name,
                     compress_type=zipfile.ZIP_STORED if name.endswith(".pmtiles") else zipfile.ZIP_DEFLATED)
     log(f"pacote pronto: {zpath} ({zpath.stat().st_size / 1e6:.0f} MB)")
+    # o registro do Railyard exige um manifest.json anexado à Release junto com o .zip
+    manifest = {"id": C.REGISTRY_ID, "name": C.NAME, "version": C.VERSION,
+                "dependencies": {"subway-builder": C.GAME_VERSION_RANGE}}
+    mpath = C.OUT.parent / "manifest.json"
+    mpath.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n")
+    log(f"manifest da Release: {mpath}")
     log("Importe no Railyard (Import → escolha o .zip) e ative o mapa.")

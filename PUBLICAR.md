@@ -30,8 +30,11 @@ formulário.
 
    Map data © OpenStreetMap contributors (ODbL). Census, CNEFE and CEMPRE data: IBGE.
    ```
-5. Arraste o arquivo `SAO-sao-paulo-1.0.4.zip`, que tem 491 MB, para a área de
-   anexos. Espere o upload terminar antes de publicar.
+5. Arraste para a área de anexos **dois arquivos**, que ficam em `output/`:
+   - `manifest.json`: o registro recusa a Release sem ele;
+   - `SAO-sao-paulo-1.0.4.zip`, que tem 491 MB.
+
+   Espere o upload terminar antes de publicar.
 6. Clique em **Publish release**.
 
 ## 3. Screenshots
@@ -120,6 +123,6 @@ Marque as duas caixas dos termos e clique em **Create**.
 1. Mude `VERSION` em `config.py`, por exemplo para `1.0.5`.
 2. Rode `.venv/bin/python run.py pacote`, ou as etapas que mudaram.
 3. Faça commit e push.
-4. Crie uma Release nova com a tag `v1.0.5` e anexe o zip novo.
+4. Crie uma Release nova com a tag `v1.0.5` e anexe o zip novo e o `manifest.json`.
 
 O Railyard avisa quem já tem o mapa instalado.
