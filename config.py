@@ -32,7 +32,7 @@ CODE = _A["code"]       # código da cidade no jogo (2 a 4 letras maiúsculas)
 NAME = _A["name"]
 COUNTRY = "BR"
 CREATOR = "joao"
-VERSION = "1.1.0"
+VERSION = "1.1.1"
 REGISTRY_ID = "sao-paulo-macrometropole"  # Map ID no registro do Railyard
 GAME_VERSION_RANGE = ">=1.8.0"            # versões do Subway Builder em que o mapa foi testado
 DESCRIPTION = (
@@ -127,7 +127,22 @@ CNEFE_DIR_URL = ("https://ftp.ibge.gov.br/Cadastro_Nacional_de_Enderecos_para_Fi
 DEMOGRAFIA_URL = ("https://ftp.ibge.gov.br/Censos/Censo_Demografico_2022/"
                   "Agregados_por_Setores_Censitarios/Agregados_por_Setor_csv/"
                   "Agregados_por_setores_demografia_BR.zip")
+# Amostra do Censo 2010: município de residência × município de trabalho
+CENSO2010_MICRODADOS_URL = ("https://ftp.ibge.gov.br/Censos/Censo_Demografico_2010/"
+                            "Resultados_Gerais_da_Amostra/Microdados/")
 # Ocupados por local de trabalho, por município (Censo 2022, SIDRA tabela 10329):
 # total, no próprio domicílio, no município fora de casa, em outro município
 TRABALHO_URL = ("https://apisidra.ibge.gov.br/values/t/10329/n6/in%20n3%2035/v/13373/p/all/"
                 "c469/79176,12168,12169,12188/c2/6794/c386/9680/c2087/79177")
+
+# --- Demanda especial: escolas técnicas e universidades (INEP) ----------------------
+INEP_ESCOLAR_ZIP = "microdados_censo_escolar_2025.zip"
+INEP_SUPERIOR_ZIP = "microdados_censo_educacao_superior_2025.zip"
+INEP_ESCOLAR_URL = "https://download.inep.gov.br/dados_abertos/microdados_censo_escolar_2025_.zip"
+INEP_SUPERIOR_URL = "https://download.inep.gov.br/microdados/microdados_censo_educacao_superior_2025.zip"
+# Viagens por dia por matrícula presencial (nem todo aluno vai todo dia; Nova York no
+# jogo usa ~0,64 viagem por aluno de universidade).
+UNIVERSITY_DAILY_SHARE = 0.6
+TECH_SCHOOL_DAILY_SHARE = 0.6
+SPECIAL_MIN_TRIPS = 100         # lugares menores que isso ficam de fora
+STUDENT_DECAY_MIN = 30          # alunos vêm de mais perto que passageiros de aeroporto

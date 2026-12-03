@@ -12,7 +12,9 @@ importa. O resultado é um `.zip` em `output/`.
 |---|---|
 | Quem viaja de cada ponto | Censo 2022 (IBGE): em cada município, os ocupados que trabalham fora de casa (SIDRA, tabela 10329), repartidos entre os setores censitários pela população de 15 a 59 anos de cada setor |
 | Empregos de cada ponto | Total de cada município: pessoal ocupado do CEMPRE (IBGE). Dentro do município: endereços de trabalho do CNEFE 2022 (IBGE), pesados pela área construída do prédio do OSM onde estão (projeção × andares × fração de endereços não residenciais no prédio) |
-| Quem vai de onde para onde | Modelo gravitacional com tempo de carro real na malha viária do OSM (velocidades de pico de SP), que fecha os viajantes e os empregos de cada zona e a fração de cada município que trabalha no próprio município (Censo 2022), calibrado para 35 min de média |
+| Quem vai de onde para onde | Em duas etapas. Entre municípios: a matriz da amostra do Censo 2010 (onde mora × onde trabalha), reescalada para os viajantes de 2022 e para a fração de cada município que trabalha nele mesmo (Censo 2022). Dentro de cada par de municípios: modelo gravitacional com tempo de carro real na malha do OSM (velocidades de pico de SP), calibrado para 35 min de média |
+| Universidades | Censo da Educação Superior 2025 (INEP): matrículas presenciais de graduação de cada campus, localizado pelo CEP e número via CNEFE. 0,6 viagem por aluno por dia |
+| Escolas técnicas | Censo Escolar 2025 (INEP): matrículas presenciais de educação profissional (ETEC, IF, SENAI, SENAC e outras). O INEP não publica mais o endereço: a escola é achada pelo nome entre os endereços de ensino do CNEFE do distrito, ou fica no centro do distrito. 0,6 viagem por aluno por dia |
 | Aeroportos | GRU, CGH, Viracopos e Campo de Marte: um ponto em cada terminal do OSM. A demanda é proporcional aos passageiros/ano, na mesma escala das cidades oficiais |
 | Mapa, ruas, prédios, pistas | OpenStreetMap (Geofabrik, região Sudeste) |
 | Mar | Montado a partir da linha de costa do OSM (`natural=coastline`), que no OSM não é um polígono |
@@ -54,6 +56,11 @@ Dá para rodar uma etapa de cada vez: `download`, `osm`, `costa`, `profundidade`
 
 ## Versões
 
+- **1.1.1**:
+  - As viagens entre municípios seguem a matriz da amostra do Censo 2010, reescalada para os
+    totais de 2022, em vez de só o modelo gravitacional.
+  - Demanda especial: campi universitários e escolas técnicas (ETEC, IF, SENAI, SENAC…) dos
+    censos do INEP.
 - **1.1.0**:
   - A água não some mais em lugar nenhum: a camada de profundidade, que é o que o jogo
     desenha com a profundidade ligada, agora cobre toda a água em todos os zooms,
@@ -73,13 +80,15 @@ Dá para rodar uma etapa de cada vez: `download`, `osm`, `costa`, `profundidade`
 - **1.0.1**: o mar agora aparece (Baixada Santista e Litoral Norte).
 - **1.0.0**: primeira versão.
 
-## Resultado da versão 1.1.0
+## Resultado da versão 1.1.1
 
 - 29,3 milhões de moradores (Censo 2022); a capital tem 11.451.999, igual ao IBGE.
-- 11,2 milhões de viagens diárias (38% dos moradores) em 55.996 pops de 200 pessoas,
-  14.212 pontos. Na capital são 4,25 milhões, igual ao Censo de quem trabalha fora de casa.
-- 77% das viagens ficam no próprio município (Censo 2022: 81%).
-- Tempo médio de carro 36 min, distância média 18 km.
+- 11,2 milhões de viagens diárias ao trabalho (38% dos moradores). Na capital são 4,25 milhões,
+  igual ao Censo de quem trabalha fora de casa.
+- 81% das viagens ficam no próprio município, como no Censo 2022; as outras seguem os pares de
+  municípios de 2010 (ex.: 92% de quem sai de Guarulhos vai para a capital).
+- 658 mil viagens de alunos para 359 endereços de universidades e 470 escolas técnicas.
+- 59.355 pops de 200 pessoas, 15.459 pontos. Tempo médio de carro 37 min, distância média 17 km.
 - 2,38 milhões de prédios e 411 mil trechos de rua com 1,9 milhão de pontos (próximo de Tóquio no jogo).
 - Maiores polos de emprego: Centro (Sé/República), Paulista, Brás, Faria Lima,
   Berrini, Congonhas, GRU e o centro de Campinas.
@@ -92,7 +101,8 @@ Dá para rodar uma etapa de cada vez: `download`, `osm`, `costa`, `profundidade`
   isto foi feito.
 - Quem viaja em cada setor segue a população de 15 a 59 anos do setor, não uma contagem
   de ocupados por setor (o Censo só publica ocupação por município).
-- As viagens casa→trabalho vêm de um modelo gravitacional, não de pesquisa. O Censo só
-  fixa quantos ficam no próprio município, não para onde vão os outros.
+- As viagens entre municípios seguem a amostra do Censo 2010 (o Censo 2022 ainda não publicou
+  os pares de municípios); dentro de cada par vêm de um modelo gravitacional, não de pesquisa.
+- Cerca de 40% das escolas técnicas não foram achadas pelo nome e ficam no centro do distrito.
 - Altura de prédios só existe onde o OSM tem `height` ou `building:levels`. Nos
   outros prédios a altura padrão é 6 m.

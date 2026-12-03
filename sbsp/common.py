@@ -1,6 +1,7 @@
 """Funções compartilhadas: geometria, GeoPackage, downloads, log."""
 import math
 import sqlite3
+import ssl
 import struct
 import sys
 import time
@@ -92,11 +93,22 @@ def read_gpkg(path, columns, bbox=None):
 
 
 # -------------------------------------------------------------------------- download
+def _ssl_context(url):
+    """O servidor do INEP não envia o certificado intermediário (RNP ICPEdu, emitido pela
+    GlobalSign); ele vai junto do código em sbsp/certs. A verificação continua ligada."""
+    if "inep.gov.br" not in url:
+        return None
+    ctx = ssl.create_default_context()
+    ctx.load_verify_locations(cafile=str(Path(__file__).parent / "certs" / "rnp_icpedu_gr46_ov_tls_ca_2025.pem"))
+    return ctx
+
+
 def download(url, dest: Path, desc=None):
     """Baixa com retomada (Range) e barra de progresso. Pula se já completo."""
     dest.parent.mkdir(parents=True, exist_ok=True)
+    ctx = _ssl_context(url)
     req = urllib.request.Request(url, method="HEAD", headers={"User-Agent": "saopaulo-subway-builder/1.0"})
-    with urllib.request.urlopen(req, timeout=60) as r:
+    with urllib.request.urlopen(req, timeout=60, context=ctx) as r:
         total = int(r.headers.get("Content-Length") or 0)
     have = dest.stat().st_size if dest.exists() else 0
     if total and have == total:
@@ -109,7 +121,7 @@ def download(url, dest: Path, desc=None):
         headers["Range"] = f"bytes={have}-"
     log(f"baixando {desc or dest.name} ({total / 1e6:.0f} MB) de {url}")
     req = urllib.request.Request(url, headers=headers)
-    with urllib.request.urlopen(req, timeout=120) as r, open(part, "ab" if have else "wb") as f:
+    with urllib.request.urlopen(req, timeout=120, context=ctx) as r, open(part, "ab" if have else "wb") as f:
         if have and r.status != 206:
             f.truncate(0)
             have = 0

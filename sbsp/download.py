@@ -15,6 +15,10 @@ def run():
     download(C.OSM_URL, C.RAW / "sudeste-latest.osm.pbf", "OpenStreetMap Sudeste")
     download(C.SETORES_URL, C.RAW / "SP_setores_CD2022.gpkg", "setores censitários SP (Censo 2022)")
 
+    for f in ("SP1.zip", "SP2_RM.zip"):
+        download(C.CENSO2010_MICRODADOS_URL + f, C.RAW / "censo2010" / f, f"Censo 2010, amostra ({f})")
+    download(C.INEP_ESCOLAR_URL, C.RAW / "inep" / C.INEP_ESCOLAR_ZIP, "Censo Escolar (INEP)")
+    download(C.INEP_SUPERIOR_URL, C.RAW / "inep" / C.INEP_SUPERIOR_ZIP, "Censo da Educação Superior (INEP)")
     download(C.DEMOGRAFIA_URL, C.RAW / "demografia" / "Agregados_por_setores_demografia_BR.zip",
              "moradores por idade em cada setor (Censo 2022)")
 

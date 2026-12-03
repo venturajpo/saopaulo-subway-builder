@@ -347,66 +347,147 @@ def airport_terminals(osm):
 
 
 # --------------------------------------------------------------------------- modelo
-def furness(O, D, F, zm=None, target=None, iters=300, tol=1e-4):
-    """Balanceamento: linhas somam O (viajantes) e colunas somam D (empregos).
-
-    Com `zm` (município de cada zona) e `target` (fração dos viajantes de cada município
-    que trabalha no próprio município, do Censo), um terceiro fator por município ajusta
-    as viagens internas até essa fração bater (IPF com três restrições)."""
+def furness(O, D, F, iters=300, tol=1e-4):
+    """Balanceamento duplo: linhas somam O (viajantes) e colunas somam D (empregos)."""
     a = np.ones(len(O))
     b = np.ones(len(D))
-    if zm is not None:
-        nm = len(target)
-        has = ~np.isnan(target)
-        t = np.where(has, target, 0.5)
-        same = (zm[:, None] == zm[None, :]) & has[zm][:, None]
-        g = np.ones(nm)
-    K = F
     for _ in range(iters):
-        if zm is not None:
-            K = F * np.where(same, g[zm][:, None], 1.0)
-        a = np.where(O > 0, O / np.maximum(K @ b, 1e-300), 0)
-        b = np.where(D > 0, D / np.maximum(K.T @ a, 1e-300), 0)
-        err = np.abs(a * (K @ b) - O).sum() / O.sum()
-        if zm is not None:
-            M = (a[:, None] * K) * b[None, :]
-            st = np.bincount(zm, M.sum(1), nm)
-            si = np.bincount(zm, (M * same).sum(1), nm)
-            s = np.divide(si, st, out=np.zeros(nm), where=st > 0)
-            ok = has & (s > 1e-9) & (s < 1 - 1e-9)
-            # passo amortecido e limitado: num município com poucos empregos a meta
-            # pode ser inalcançável, e o fator não pode ir ao infinito
-            g[ok] *= np.sqrt((t[ok] / (1 - t[ok])) / (s[ok] / (1 - s[ok])))
-            np.clip(g, 1e-3, 1e3, out=g)
-            err += (np.abs(s - t)[ok] * st[ok]).sum() / st.sum()
-        if err < tol:
+        a = np.where(O > 0, O / np.maximum(F @ b, 1e-300), 0)
+        b = np.where(D > 0, D / np.maximum(F.T @ a, 1e-300), 0)
+        if np.abs(a * (F @ b) - O).sum() / O.sum() < tol:
             break
-    return (a[:, None] * K) * b[None, :]
+    return (a[:, None] * F) * b[None, :]
 
 
-def gravity(O, D, T, target_s, zm=None, contain=None):
-    # subtrair o mínimo de cada linha evita underflow e não muda o resultado balanceado
-    Tn = T - T.min(axis=1, keepdims=True)
+def calibrate_beta(O, D, T, target_s):
+    """Decaimento com o tempo de carro que dá o tempo médio desejado (gravitacional simples)."""
+    Tn = T - T.min(axis=1, keepdims=True)  # evita underflow; não muda o resultado balanceado
     lo, hi = 1e-6, 5e-2
-    for _ in range(20):  # busca do beta com balanceamento mais folgado (rápido)
+    for _ in range(20):
         beta = math.sqrt(lo * hi)
-        M = furness(O, D, np.exp(-beta * Tn), zm, contain, iters=80, tol=1e-3)
-        mean = (M * T).sum() / M.sum()
-        if mean > target_s:
+        M = furness(O, D, np.exp(-beta * Tn), iters=80, tol=1e-3)
+        if (M * T).sum() / M.sum() > target_s:
             lo = beta
         else:
             hi = beta
-    M = furness(O, D, np.exp(-beta * Tn), zm, contain)
-    mean = (M * T).sum() / M.sum()
-    log(f"modelo gravitacional: beta={beta * 60:.4f}/min, tempo médio de carro {mean / 60:.1f} min, "
-        f"erro de balanço {np.abs(M.sum(1) - O).sum() / O.sum():.2%}")
-    if zm is not None:
-        has = ~np.isnan(contain)
-        same = (zm[:, None] == zm[None, :]) & has[zm][:, None]
-        rows = has[zm]
-        got = (M * same)[rows].sum() / M[rows].sum()
-        want = (np.bincount(zm, M.sum(1), len(contain)) * np.nan_to_num(contain)).sum() / M[rows].sum()
-        log(f"  viagens dentro do próprio município: {got:.1%} (Censo 2022: {want:.1%})")
+    return beta
+
+
+def municipal_quotas(R, prior, gravity_seed, contain):
+    """Viagens entre municípios (origem × destino), só com dados do Censo.
+
+    Para cada município de origem: os viajantes de hoje (R, Censo 2022); a fração que
+    trabalha no próprio município (Censo 2022); e, para os que saem, a divisão entre os
+    municípios de destino da amostra do Censo 2010. Uma semente gravitacional pequena
+    (2%) cobre pares que a amostra de 2010 não registrou."""
+    nm = len(R)
+    off = prior.copy()
+    np.fill_diagonal(off, 0)
+    grav = gravity_seed.copy()
+    np.fill_diagonal(grav, 0)
+    Q = np.zeros((nm, nm))
+    for i in range(nm):
+        if R[i] <= 0:
+            continue
+        if not np.isnan(contain[i]):
+            c = contain[i]
+        elif prior[i].sum() > 0:
+            c = prior[i, i] / prior[i].sum()
+        else:
+            c = 0.8
+        g = grav[i] / grav[i].sum() if grav[i].sum() > 0 else np.zeros(nm)
+        shares = 0.98 * off[i] / off[i].sum() + 0.02 * g if off[i].sum() > 0 else g
+        if shares.sum() <= 0:
+            c = 1.0
+        Q[i, i] = R[i] * c
+        Q[i] += R[i] * (1 - c) * shares
+    return Q
+
+
+def furness_blocks(O, D, F, zm, Q, iters=300, tol=1e-4):
+    """Balanceamento das zonas com três restrições: viajantes por zona (O), empregos por
+    zona (D) e o total de cada par de municípios (Q, de `municipal_quotas`)."""
+    nm = Q.shape[0]
+    Z = np.zeros((len(O), nm))
+    Z[np.arange(len(O)), zm] = 1.0
+    H = np.ones((nm, nm))
+    a, b = np.ones(len(O)), np.ones(len(D))
+    for _ in range(iters):
+        K = F * H[zm[:, None], zm[None, :]]
+        a = np.where(O > 0, O / np.maximum(K @ b, 1e-300), 0)
+        b = np.where(D > 0, D / np.maximum(K.T @ a, 1e-300), 0)
+        M = (a[:, None] * K) * b[None, :]
+        B = Z.T @ M @ Z
+        H *= np.divide(Q, B, out=np.ones_like(Q), where=B > 0)
+        err = np.abs(M.sum(1) - O).sum() / O.sum() + np.abs(B - Q).sum() / Q.sum()
+        if err < tol:
+            break
+    return M
+
+
+def flows_by_municipality(O, D, T, zm, mun_list, contain):
+    """Viagens entre zonas em duas etapas:
+    1. entre municípios: matriz do Censo 2010 reescalada para os totais de 2022;
+    2. dentro de cada par de municípios: gravitacional pelo tempo de carro entre zonas."""
+    from . import od2010
+    beta = calibrate_beta(O, D, T, C.TARGET_MEAN_COMMUTE_MIN * 60)
+    nm = len(mun_list) + 1  # + índice extra para as zonas dos aeroportos
+    Z = np.zeros((len(O), nm))
+    Z[np.arange(len(O)), zm] = 1.0
+    R, S = Z.T @ O, Z.T @ D
+    W = np.outer(O, D)
+    Tm = np.divide(Z.T @ (W * T) @ Z, Z.T @ W @ Z, out=np.full((nm, nm), np.nan), where=(Z.T @ W @ Z) > 0)
+    Tm = np.where(np.isnan(Tm), np.nanmax(Tm), Tm)
+    grav_seed = np.outer(R, S) * np.exp(-beta * (Tm - Tm.min()))
+
+    idx = {m: i for i, m in enumerate(mun_list)}
+    prior = np.zeros((nm, nm))
+    for (o, d), w in od2010.load().items():
+        if o in idx and d in idx:
+            prior[idx[o], idx[d]] += w
+    Q = municipal_quotas(R, prior, grav_seed, contain)
+    # os empregos de cada município passam a ser os que o Censo diz que chegam lá; o
+    # CEMPRE/CNEFE continua decidindo onde eles ficam dentro do município (o CEMPRE
+    # conta no endereço registrado da empresa, o que infla a capital com as sedes)
+    S2 = Q.sum(0)
+    fix = np.divide(S2, S, out=np.zeros(nm), where=S > 0)
+    D = D * fix[zm]
+    orphan = (S <= 0) & (S2 > 0)  # município sem empregos registrados: espalha pelos moradores
+    for m in np.nonzero(orphan)[0]:
+        zs = zm == m
+        D[zs] = S2[m] * O[zs] / max(O[zs].sum(), 1e-9)
+    for code in (3550308, 3509502, 3549904, 3552205, 3518800, 3548500):
+        if code in idx:
+            i = idx[code]
+            log(f"  empregos em {code}: CEMPRE {S[i]:,.0f} → pelo Censo {S2[i]:,.0f} ({S2[i] / max(S[i], 1) - 1:+.0%})")
+    stay = np.trace(Q) / Q.sum()
+    log(f"pares de municípios (Censo 2010 → 2022): {int((prior > 0).sum()):,} pares com registro em 2010; "
+        f"{stay:.1%} ficam no próprio município (Censo 2022: "
+        f"{np.nansum(contain[:-1] * R[:-1]) / R[~np.isnan(contain)].sum():.1%})")
+
+    # o decaimento só decide a distribuição dentro de cada par de municípios;
+    # calibrado de novo aqui para o tempo médio desejado
+    Tn = T - T.min(axis=1, keepdims=True)
+    target_s = C.TARGET_MEAN_COMMUTE_MIN * 60
+    lo, hi = beta / 20, beta * 3
+    for _ in range(12):
+        beta = math.sqrt(lo * hi)
+        M = furness_blocks(O, D, np.exp(-beta * Tn), zm, Q, iters=60, tol=1e-3)
+        if (M * T).sum() / M.sum() > target_s:
+            lo = beta
+        else:
+            hi = beta
+    M = furness_blocks(O, D, np.exp(-beta * Tn), zm, Q)
+    B = Z.T @ M @ Z
+    log(f"modelo de viagens: beta={beta * 60:.4f}/min, tempo médio de carro {(M * T).sum() / M.sum() / 60:.1f} min, "
+        f"erro nas zonas {np.abs(M.sum(1) - O).sum() / O.sum():.2%}, "
+        f"erro nos pares de municípios {np.abs(B - Q).sum() / Q.sum():.2%}")
+    for o, d in ((3518800, 3550308), (3525904, 3550308), (3525904, 3509502), (3552205, 3550308), (3549904, 3550308)):
+        if o in idx and d in idx:
+            i, j = idx[o], idx[d]
+            share10 = prior[i, j] / max(prior[i].sum() - prior[i, i], 1e-9)
+            share = B[i, j] / max(B[i].sum() - B[i, i], 1e-9)
+            log(f"  {o}→{d}: {B[i, j]:,.0f} viagens, {share:.0%} de quem sai de {o} (2010: {share10:.0%})")
     return M
 
 
@@ -468,9 +549,20 @@ def run():
         P_lon = np.append(P_lon, a["lon"]); P_lat = np.append(P_lat, a["lat"])
     is_air = np.arange(len(P_id)) >= n_regular
     air_jobs_arr = np.array([0.0] * n_regular + [a["jobs"] for a in airports])
+    # escolas técnicas e universidades: alunos a mais, além dos trabalhadores
+    from . import special
+    spec = special.load()
+    for sp in spec:
+        P_id.append(sp["id"]); P_res = np.append(P_res, 0); P_job = np.append(P_job, 0); P_mun.append(-1)
+        P_lon = np.append(P_lon, sp["lon"]); P_lat = np.append(P_lat, sp["lat"])
+    is_air = np.append(is_air, np.zeros(len(spec), dtype=bool))
+    is_spec = np.arange(len(P_id)) >= n_regular + len(airports)
+    spec_arr = np.concatenate([np.zeros(n_regular + len(airports)), [sp["trips"] for sp in spec]])
+    air_jobs_arr = np.concatenate([air_jobs_arr, np.zeros(len(spec))])
+    log(f"demanda especial: {len(spec)} escolas técnicas e universidades, {spec_arr.sum():,.0f} viagens de alunos/dia")
     # escala: moradores → viajantes; peso de emprego → empregos
     P_res = P_res / P_res.sum() * N
-    P_job = np.where(is_air, air_jobs_arr, P_job / P_job.sum() * (N - air_jobs))
+    P_job = np.where(is_air, air_jobs_arr, np.where(is_spec, spec_arr, P_job / P_job.sum() * (N - air_jobs)))
     log(f"{len(P_id)} pontos de demanda (células de {C.POINT_GRID_M} m)")
 
     # ---- malha viária e zonas
@@ -481,8 +573,8 @@ def run():
     zkey = list(zip(zx, zy))
     zones = {k: i for i, k in enumerate(dict.fromkeys(zkey))}
     P_zone = np.array([zones[k] for k in zkey])
-    for i in np.nonzero(is_air)[0]:  # cada terminal vira sua própria zona
-        P_zone[i] = len(zones); zones[("air", i)] = len(zones)
+    for i in np.nonzero(is_air | is_spec)[0]:  # cada terminal/escola vira sua própria zona
+        P_zone[i] = len(zones); zones[("own", i)] = len(zones)
     nz = len(zones)
     Z_res = np.bincount(P_zone, weights=P_res, minlength=nz)
     Z_job = np.bincount(P_zone, weights=P_job, minlength=nz)
@@ -515,9 +607,15 @@ def run():
         w = Z_res * np.exp(-T[:, z] / (C.AIRPORT_DECAY_MIN * 60))
         F[:, z] = Z_job[z] * w / w.sum()
     O = np.maximum(Z_res - F.sum(axis=1), 0)
-    D = Z_job.copy(); D[air_z] = 0
+    spec_z = np.unique(P_zone[is_spec])
+    D = Z_job.copy(); D[air_z] = 0; D[spec_z] = 0
     D = D / D.sum() * O.sum()
-    F += gravity(O, D, T, C.TARGET_MEAN_COMMUTE_MIN * 60, zm, target)
+    F += flows_by_municipality(O, D, T, zm, mun_list, target)
+    # alunos: saem de onde as pessoas moram, com decaimento pelo tempo de carro; são
+    # viagens a mais, não tiram trabalhadores de lugar nenhum
+    for z in spec_z:
+        w = Z_res * np.exp(-T[:, z] / (C.STUDENT_DECAY_MIN * 60))
+        F[:, z] += Z_job[z] * w / w.sum()
 
     # ---- pops de POP_SIZE pessoas
     expected = F / C.POP_SIZE
