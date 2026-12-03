@@ -57,7 +57,7 @@ def run():
 
     wkb = osmium.geom.WKBFactory()
     roads, aeroways, waterways, places = [], [], [], []
-    buildings, water, parks, commercial, aerodromes, terminals = [], [], [], [], [], []
+    buildings, water, parks, commercial, aerodromes, terminals, industrial = [], [], [], [], [], [], []
     counts = {"ways": 0, "areas": 0}
 
     idx_file = C.WORK / "node_locations.idx"
@@ -137,6 +137,8 @@ def run():
                 kind = "commercial"
             elif t.get("amenity") in ("university", "college") or t.get("landuse") == "education":
                 kind = "college"
+            elif t.get("landuse") == "industrial":
+                kind = "industrial"
             if kind is None or (kind == "water" and buried(t)):
                 continue
             try:
@@ -152,13 +154,16 @@ def run():
             if aw == "terminal":  # terminais quase sempre também são building=yes
                 terminals.append({"name": t.get("name", ""), "wkb": g})
             if kind == "building":
-                buildings.append((oid, building_height(t), _float(t.get("building:levels:underground")), g))
+                buildings.append((oid, building_height(t), _float(t.get("building:levels:underground")), g,
+                                  b if b != "yes" else (t.get("amenity") or t.get("shop") and "retail" or "")))
             elif kind == "water":
                 water.append(g)
             elif kind == "park":
                 parks.append(g)
             elif kind in ("commercial", "college"):
                 commercial.append((kind, g))
+            elif kind == "industrial":
+                industrial.append(g)
             elif kind == "aerodrome":
                 aerodromes.append({"icao": t.get("icao", ""), "iata": t.get("iata", ""),
                                    "name": t.get("name", ""), "wkb": g})
@@ -169,7 +174,8 @@ def run():
         f"{len(commercial)} áreas comerciais/universidades, {len(aerodromes)} aeródromos, "
         f"{len(terminals)} terminais, {len(aeroways)} pistas/taxiways, {len(places)} nomes de lugares")
     data = dict(roads=roads, aeroways=aeroways, waterways=waterways, places=places, water=water,
-                parks=parks, commercial=commercial, aerodromes=aerodromes, terminals=terminals)
+                parks=parks, commercial=commercial, aerodromes=aerodromes, terminals=terminals,
+                industrial=industrial)
     with open(C.WORK / "osm.pkl", "wb") as f:
         pickle.dump(data, f, protocol=pickle.HIGHEST_PROTOCOL)
     with open(C.WORK / "osm_buildings.pkl", "wb") as f:

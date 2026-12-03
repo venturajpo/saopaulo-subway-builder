@@ -10,9 +10,9 @@ importa. O resultado é um `.zip` em `output/`.
 
 | No jogo | Fonte |
 |---|---|
-| Quem viaja de cada ponto | Censo 2022 (IBGE): em cada município, os ocupados que trabalham fora de casa (SIDRA, tabela 10329), repartidos entre os setores censitários pela população de 15 a 59 anos de cada setor |
-| Empregos de cada ponto | Total de cada município: pessoal ocupado do CEMPRE (IBGE). Dentro do município: endereços de trabalho do CNEFE 2022 (IBGE), pesados pela área construída do prédio do OSM onde estão (projeção × andares × fração de endereços não residenciais no prédio) |
-| Quem vai de onde para onde | Em duas etapas. Entre municípios: a matriz da amostra do Censo 2010 (onde mora × onde trabalha), reescalada para os viajantes de 2022 e para a fração de cada município que trabalha nele mesmo (Censo 2022). Dentro de cada par de municípios: modelo gravitacional com tempo de carro real na malha do OSM (velocidades de pico de SP), calibrado para 35 min de média |
+| Quem viaja de cada ponto | Censo 2022, resultados da amostra por área de ponderação (IBGE, tabela 10.1, publicada em 2026): ocupados que trabalham fora de casa em cada uma das 1.235 áreas do mapa (332 na capital), repartidos entre os setores censitários pela população de 15 a 59 anos de cada setor |
+| Empregos de cada ponto | Empregos formais: RAIS 2025 (Ministério do Trabalho), vínculos ativos de cada estabelecimento por CEP e atividade (CNAE). Os empregos de cada CEP vão para os endereços de trabalho do CNEFE 2022 daquele CEP, pesados pela área construída do prédio × a afinidade entre a atividade e o tipo do prédio (escritório, comércio, indústria, depósito, escola, saúde…). Empregos sem registro (informais, terceirizados no cliente, sedes enormes) seguem a área construída dos prédios não residenciais. Total de cada município: os trabalhadores que o Censo diz que chegam lá |
+| Quem vai de onde para onde | Em duas etapas. De cada área de ponderação para cada município: viajantes e fração que fica no próprio município do Censo 2022 (por área), e a matriz da amostra do Censo 2010 (onde mora × onde trabalha) para dividir quem sai. Dentro de cada bloco: modelo gravitacional com tempo de carro real na malha do OSM (velocidades de pico de SP), calibrado para 35 min de média |
 | Universidades | Censo da Educação Superior 2025 (INEP): matrículas presenciais de graduação de cada campus, localizado pelo CEP e número via CNEFE. 0,6 viagem por aluno por dia |
 | Escolas técnicas | Censo Escolar 2025 (INEP): matrículas presenciais de educação profissional (ETEC, IF, SENAI, SENAC e outras). O INEP não publica mais o endereço: a escola é achada pelo nome entre os endereços de ensino do CNEFE do distrito, ou fica no centro do distrito. 0,6 viagem por aluno por dia |
 | Aeroportos | GRU, CGH, Viracopos e Campo de Marte: um ponto em cada terminal do OSM. A demanda é proporcional aos passageiros/ano, na mesma escala das cidades oficiais |
@@ -26,7 +26,7 @@ distrito.
 
 ## Como gerar
 
-Precisa de Python 3.11+ e de uns 10 GB livres em disco.
+Precisa de Python 3.11+, do comando `7z` (para ler a RAIS) e de uns 15 GB livres em disco.
 
 ```bash
 python -m venv .venv
@@ -56,6 +56,11 @@ Dá para rodar uma etapa de cada vez: `download`, `osm`, `costa`, `profundidade`
 
 ## Versões
 
+- **1.2.0**:
+  - Empregos da RAIS 2025 por CEP e atividade, distribuídos nos prédios pela área construída e
+    pelo tipo de atividade/prédio; o total de cada município continua vindo do Censo.
+  - Quem viaja e a fração que fica no próprio município agora vêm do Censo 2022 por área de
+    ponderação (1.235 áreas), e não mais por município.
 - **1.1.1**:
   - As viagens entre municípios seguem a matriz da amostra do Censo 2010, reescalada para os
     totais de 2022, em vez de só o modelo gravitacional.
@@ -80,27 +85,28 @@ Dá para rodar uma etapa de cada vez: `download`, `osm`, `costa`, `profundidade`
 - **1.0.1**: o mar agora aparece (Baixada Santista e Litoral Norte).
 - **1.0.0**: primeira versão.
 
-## Resultado da versão 1.1.1
+## Resultado da versão 1.2.0
 
 - 29,3 milhões de moradores (Censo 2022); a capital tem 11.451.999, igual ao IBGE.
 - 11,2 milhões de viagens diárias ao trabalho (38% dos moradores). Na capital são 4,25 milhões,
   igual ao Censo de quem trabalha fora de casa.
 - 81% das viagens ficam no próprio município, como no Censo 2022; as outras seguem os pares de
   municípios de 2010 (ex.: 92% de quem sai de Guarulhos vai para a capital).
+- 11,1 milhões de empregos, 94% deles com base em estabelecimentos da RAIS (11,9 milhões de
+  vínculos formais em 85 mil CEPs).
 - 658 mil viagens de alunos para 359 endereços de universidades e 470 escolas técnicas.
-- 59.355 pops de 200 pessoas, 15.459 pontos. Tempo médio de carro 37 min, distância média 17 km.
+- 59.512 pops de 200 pessoas, 15.160 pontos. Tempo médio de carro 37 min, distância média 17 km.
 - 2,38 milhões de prédios e 411 mil trechos de rua com 1,9 milhão de pontos (próximo de Tóquio no jogo).
-- Maiores polos de emprego: Centro (Sé/República), Paulista, Brás, Faria Lima,
-  Berrini, Congonhas, GRU e o centro de Campinas.
+- Maiores polos de emprego: Faria Lima/Itaim, Paulista, Vila Olímpia, Berrini, Centro
+  (Sé/República) e os aeroportos de Congonhas e GRU.
 
 ## Limitações
 
-- O total de empregos de cada município é oficial (CEMPRE), mas a distribuição
-  dentro do município é **estimada**. A Pesquisa Origem-Destino do Metrô daria
-  as viagens reais da Grande SP, mas o portal do Metrô estava fora do ar quando
-  isto foi feito.
-- Quem viaja em cada setor segue a população de 15 a 59 anos do setor, não uma contagem
-  de ocupados por setor (o Censo só publica ocupação por município).
+- A RAIS conta o emprego no endereço declarado do estabelecimento, não onde a pessoa trabalha
+  de fato; dentro de cada CEP, os empregos são divididos pela área construída e por pesos
+  genéricos de atividade × tipo de prédio. Só 19% dos endereços de trabalho têm tipo conhecido.
+- Quem viaja em cada setor segue a população de 15 a 59 anos do setor dentro da área de
+  ponderação (o Censo publica ocupação por área de ponderação, não por setor).
 - As viagens entre municípios seguem a amostra do Censo 2010 (o Censo 2022 ainda não publicou
   os pares de municípios); dentro de cada par vêm de um modelo gravitacional, não de pesquisa.
 - Cerca de 40% das escolas técnicas não foram achadas pelo nome e ficam no centro do distrito.

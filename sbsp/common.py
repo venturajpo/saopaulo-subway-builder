@@ -111,7 +111,7 @@ def download(url, dest: Path, desc=None):
     with urllib.request.urlopen(req, timeout=60, context=ctx) as r:
         total = int(r.headers.get("Content-Length") or 0)
     have = dest.stat().st_size if dest.exists() else 0
-    if total and have == total:
+    if (total and have == total) or (not total and have > 0):  # FTP não informa o tamanho
         log(f"já baixado: {dest.name}")
         return dest
     part = dest.with_suffix(dest.suffix + ".part")

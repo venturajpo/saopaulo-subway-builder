@@ -32,12 +32,13 @@ CODE = _A["code"]       # código da cidade no jogo (2 a 4 letras maiúsculas)
 NAME = _A["name"]
 COUNTRY = "BR"
 CREATOR = "joao"
-VERSION = "1.1.1"
+VERSION = "1.2.0"
 REGISTRY_ID = "sao-paulo-macrometropole"  # Map ID no registro do Railyard
 GAME_VERSION_RANGE = ">=1.8.0"            # versões do Subway Builder em que o mapa foi testado
 DESCRIPTION = (
-    _A["desc"] + " Trabalhadores por setor censitário do Censo 2022 (IBGE); empregos do "
-    "CEMPRE (IBGE) distribuídos pelos endereços do CNEFE 2022 e prédios do OSM; ruas, "
+    _A["desc"] + " Trabalhadores por setor censitário do Censo 2022 (IBGE); empregos formais "
+    "da RAIS por CEP e atividade, nos endereços do CNEFE 2022 e prédios do OSM; viagens entre "
+    "municípios do Censo; universidades e escolas técnicas do INEP; ruas, "
     "prédios e aeroportos do OpenStreetMap. Dados do mapa © colaboradores do OpenStreetMap (ODbL)."
 )
 
@@ -146,3 +147,13 @@ UNIVERSITY_DAILY_SHARE = 0.6
 TECH_SCHOOL_DAILY_SHARE = 0.6
 SPECIAL_MIN_TRIPS = 100         # lugares menores que isso ficam de fora
 STUDENT_DECAY_MIN = 30          # alunos vêm de mais perto que passageiros de aeroporto
+
+# --- Empregos formais por CEP: RAIS (Ministério do Trabalho) ---------------------------
+RAIS_ESTAB_FILE = "RAIS_ESTAB_PUB_2025.7z"
+RAIS_ESTAB_URL = "ftp://ftp.mtps.gov.br/pdet/microdados/RAIS/2025/RAIS_ESTAB_PUB.7z"
+
+# --- Censo 2022, resultados da amostra por área de ponderação ----------------------
+_AMOSTRA = "https://ftp.ibge.gov.br/Censos/Censo_Demografico_2022/Microdados_e_Areas_de_Ponderacao/"
+AREAS_COMPOSICAO_URL = (_AMOSTRA + "Documentacao/%c3%81reas%20de%20pondera%c3%a7%c3%a3o/"
+                        "Composi%c3%a7%c3%a3o%20das%20%c3%81reas%20de%20Pondera%c3%a7%c3%a3o.xlsx")
+AREAS_TABELAS_URL = _AMOSTRA + "Areas_de_Ponderacao/tabelas_xlsx_20261123.zip"

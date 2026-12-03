@@ -71,11 +71,13 @@ def write_runways(osm):
 
 
 # --------------------------------------------------------------------------- prédios
-def load_buildings():
-    """Retorna (ids, alturas, subsolos, polígonos lon/lat) só dos prédios dentro do mapa."""
+def load_buildings(with_type=False):
+    """Retorna (ids, alturas, subsolos, polígonos lon/lat) só dos prédios dentro do mapa;
+    com `with_type`, também o tipo do prédio no OSM (`building=*`, ou amenity/shop)."""
     with open(C.WORK / "osm_buildings.pkl", "rb") as f:
         raw = pickle.load(f)
     ids = np.array([r[0] for r in raw], dtype=np.int64)
+    btype = np.array([(r[4] if len(r) > 4 else "") or "" for r in raw], dtype=object) if with_type else None
     heights = np.array([r[1] if r[1] else np.nan for r in raw], dtype=float)
     under = np.array([r[2] if r[2] else 0 for r in raw], dtype=float)
     geoms = shapely.from_wkb([r[3] for r in raw])
@@ -90,6 +92,8 @@ def load_buildings():
     x0, y0, x1, y1 = C.BBOX
     keep = (cx >= x0) & (cx <= x1) & (cy >= y0) & (cy <= y1) & shapely.is_valid_input(polys) & ~shapely.is_empty(polys)
     heights = np.where(np.isnan(heights), C.DEFAULT_BUILDING_HEIGHT, heights)
+    if with_type:
+        return ids[keep], heights[keep], under[keep], polys[keep], btype[keep]
     return ids[keep], heights[keep], under[keep], polys[keep]
 
 

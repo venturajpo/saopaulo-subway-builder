@@ -19,6 +19,14 @@ def run():
         download(C.CENSO2010_MICRODADOS_URL + f, C.RAW / "censo2010" / f, f"Censo 2010, amostra ({f})")
     download(C.INEP_ESCOLAR_URL, C.RAW / "inep" / C.INEP_ESCOLAR_ZIP, "Censo Escolar (INEP)")
     download(C.INEP_SUPERIOR_URL, C.RAW / "inep" / C.INEP_SUPERIOR_ZIP, "Censo da Educação Superior (INEP)")
+    download(C.RAIS_ESTAB_URL, C.RAW / "rais" / C.RAIS_ESTAB_FILE, "RAIS, estabelecimentos")
+    amostra = C.RAW / "censo2022amostra"
+    download(C.AREAS_COMPOSICAO_URL, amostra / "composicao_areas.xlsx", "setores de cada área de ponderação")
+    download(C.AREAS_TABELAS_URL, amostra / "tabelas_xlsx.zip", "tabelas por área de ponderação (Censo 2022)")
+    if not (amostra / "XLS" / "Tab10_1.xlsx").exists():
+        import zipfile
+        with zipfile.ZipFile(amostra / "tabelas_xlsx.zip") as z:
+            z.extract(next(n for n in z.namelist() if n.endswith("Tab10_1.xlsx")), amostra)
     download(C.DEMOGRAFIA_URL, C.RAW / "demografia" / "Agregados_por_setores_demografia_BR.zip",
              "moradores por idade em cada setor (Censo 2022)")
 

@@ -15,9 +15,9 @@ install "São Paulo (Macrometrópole)" directly from the Railyard map browser.
 
 | In the game | Source |
 |---|---|
-| Commuters | 2022 Census (IBGE): in each municipality, the employed people who work away from home (SIDRA table 10329), split among its census tracts by each tract's population aged 15–59 |
-| Jobs | Within each municipality: CEMPRE (IBGE) employment placed on 2022 CNEFE work addresses (IBGE), weighted by the floor area of the OpenStreetMap building each address belongs to. Municipal totals: the workers the census says arrive there (see Commutes) |
-| Commutes | Two steps. Between municipalities: the 2010 Census sample matrix (where people live × where they work), rescaled to 2022 commuters and to the 2022 share of each municipality's workers who stay in it. Inside each pair of municipalities: gravity model with real car travel times on the OSM road network (São Paulo peak-hour speeds), calibrated to a 35-minute mean |
+| Commuters | 2022 Census sample results by weighting area (IBGE, table 10.1, published 2026): employed people who work away from home in each of the 1,235 weighting areas in the map (332 in the city of São Paulo), split among its census tracts by each tract's population aged 15–59 |
+| Jobs | Formal jobs: RAIS 2025 (Ministry of Labour), active employment links of every establishment by postcode (CEP) and activity (CNAE). Each CEP's jobs go to the CNEFE 2022 work addresses with that CEP, weighted by building floor area × how well the activity fits the building type (office, shop, factory, warehouse, school, health…). Jobs without a register (informal, outsourced staff working at the client, oversized head offices) follow the floor area of non-residential buildings. Municipal totals: the workers the census says arrive there (see Commutes) |
+| Commutes | Two steps. From each weighting area to each municipality: 2022 commuters and the 2022 share who stay in their own municipality (per weighting area), and the 2010 Census sample matrix (where people live × where they work) to split those who leave. Inside each block: gravity model with real car travel times on the OSM road network (São Paulo peak-hour speeds), calibrated to a 35-minute mean |
 | Airports | GRU, CGH, Viracopos (VCP) and Campo de Marte: one demand point per passenger terminal, scaled by annual passengers like the official cities |
 | Universities | INEP Higher Education Census 2025: in-person undergraduate enrolments of every campus, located by its address (CEP and number) through CNEFE. 0.6 trips/day per student |
 | Technical schools | INEP School Census 2025: in-person vocational enrolments (ETEC, IF, SENAI, SENAC and others). INEP no longer publishes school addresses, so each school is found by name among the CNEFE education addresses of its district, or placed at the district centre. 0.6 trips/day per student |
@@ -34,18 +34,21 @@ Buried or culverted streams (`tunnel=*`, negative `layer`, `covered=yes`) are le
   matching the census count of people who work away from home.
 - 81% of commutes stay inside the home municipality, as in the 2022 Census; the others follow
   the 2010 municipal pairs (e.g. 92% of those leaving Guarulhos go to São Paulo).
+- 11.1 million jobs, 94% of them backed by RAIS establishments (11.9 million formal links in 85
+  thousand CEPs).
 - 658 thousand student trips to 359 university addresses and 470 technical schools.
-- 59,355 pops of 200 people, 15,459 demand points. Mean car trip 37 min, mean distance 17 km.
+- 59,512 pops of 200 people, 15,160 demand points. Mean car trip 37 min, mean distance 17 km.
 - 2.38 million buildings and 411 thousand road segments (1.9 million vertices).
-- Biggest job centres: Centro (Sé/República), Avenida Paulista, Brás, Faria Lima,
-  Berrini, Congonhas, GRU airport and downtown Campinas.
+- Biggest job centres: Faria Lima/Itaim, Avenida Paulista, Vila Olímpia, Berrini, Centro
+  (Sé/República), Congonhas and GRU airports.
 
 ## Limitations
 
-- Municipal job totals are official (CEMPRE), but where the jobs are **inside** each
-  municipality is estimated from addresses and building floor area.
-- Commuters per tract follow the tract's 15–59 population, not a measured count of
-  employed residents per tract (the census publishes employment only per municipality).
+- RAIS counts jobs at the establishment's declared address, not where people physically work;
+  inside a CEP, jobs are split by floor area and generic activity/building-type weights. Only 19%
+  of work addresses have a known building type.
+- Commuters per tract follow the tract's 15–59 population inside its weighting area (the census
+  publishes employment per weighting area, not per tract).
 - Commutes between municipalities follow the 2010 Census sample (the 2022 Census has not
   published municipal pairs yet); inside each pair of municipalities they come from a gravity
   model, not from an origin–destination survey.
@@ -57,8 +60,9 @@ Buried or culverted streams (`tunnel=*`, negative `layer`, `covered=yes`) are le
 ## Building the map yourself
 
 Needs Python 3.11+ and about 10 GB of free disk space. The script downloads all
-source data (OSM, IBGE census tracts and age groups, CNEFE, CEMPRE, 2022 and 2010 census
-commuting, INEP school and higher-education censuses) on its own.
+source data (OSM, IBGE census tracts and age groups, CNEFE, RAIS, 2022 census results by
+weighting area, 2010 census sample, INEP school and higher-education censuses) on its own.
+Needs the `7z` command to read the RAIS file.
 
 ```bash
 python -m venv .venv
@@ -77,6 +81,11 @@ airport passengers, water depth, default river width and road simplification.
 
 ## Changelog
 
+- **1.2.0**:
+  - Jobs from RAIS 2025 by CEP and activity, placed on buildings by floor area and activity/
+    building type; municipal totals still come from census flows.
+  - Commuters and the share staying in their municipality now come from the 2022 Census per
+    weighting area (1,235 areas) instead of per municipality.
 - **1.1.1**:
   - Commutes between municipalities follow the 2010 Census sample matrix, rescaled to 2022
     totals, instead of a pure gravity model.
@@ -103,4 +112,5 @@ airport passengers, water depth, default river width and road simplification.
 
 - Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright),
   available under the Open Database License (ODbL).
-- Census, CNEFE and CEMPRE data: Instituto Brasileiro de Geografia e Estatística (IBGE).
+- Census and CNEFE data: Instituto Brasileiro de Geografia e Estatística (IBGE).
+- RAIS: Ministério do Trabalho e Emprego. School and higher-education censuses: INEP.

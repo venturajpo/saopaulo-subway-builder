@@ -19,8 +19,8 @@ formulário.
 ## 2. Criar a Release com o mapa
 
 1. No repositório, vá em **Releases → Draft a new release**.
-2. Em **Tag**, escreva `v1.1.1`. Ela tem que ser igual à `VERSION` do `config.py`.
-3. Em **Title**, escreva `São Paulo (Macrometrópole) 1.1.1`.
+2. Em **Tag**, escreva `v1.2.0`. Ela tem que ser igual à `VERSION` do `config.py`.
+3. Em **Title**, escreva `São Paulo (Macrometrópole) 1.2.0`.
 4. Na descrição, cole este texto:
 
    ```
@@ -32,7 +32,7 @@ formulário.
    ```
 5. Arraste para a área de anexos **dois arquivos**, que ficam em `output/`:
    - `manifest.json`: o registro recusa a Release sem ele;
-   - `SAO-sao-paulo-1.1.1.zip`, que tem 486 MB.
+   - `SAO-sao-paulo-1.2.0.zip`, que tem 486 MB.
 
    Espere o upload terminar antes de publicar.
 6. Clique em **Publish release**.
@@ -61,7 +61,7 @@ Preencha os campos curtos assim:
 | Additional Cities | `Campinas, Sorocaba, São José dos Campos, Santos, Jundiaí, Guarulhos` |
 | City Code | `SAO` |
 | Country Code | `BR` |
-| Data Source | `IBGE Census 2022; CNEFE 2022; CEMPRE (IBGE); OpenStreetMap` |
+| Data Source | `IBGE Census 2022 and 2010; CNEFE 2022; RAIS 2025; INEP; OpenStreetMap` |
 | Special Demand | marque só **airports** |
 | Gallery Images | arraste as screenshots |
 | Source URL | `https://github.com/SEU-USUARIO/saopaulo-subway-builder` |
@@ -122,62 +122,78 @@ Marque as duas caixas dos termos e clique em **Create**.
 - Um mantenedor confere as respostas e aprova o mapa. Como já existe um mapa do
   Rio, o Brasil tem um "piso de qualidade", e o mantenedor pode pedir ajustes.
 
-## 6. Atualizar o registro e o questionário (versão 1.1.1)
+## 6. Atualizar o registro e o questionário (versão 1.2.0)
 
-A 1.1.1 mudou os viajantes, as viagens e a demanda especial. Depois de publicar a
-Release `v1.1.1`:
+A 1.2.0 mudou empregos, viajantes e viagens. Depois de publicar a Release `v1.2.0`:
 
 **Issue de publicação** (https://github.com/Subway-Builder-Modded/registry/issues/16499):
 clique em **…** → **Edit**, marque também **schools** e **universities** em *Special
 Demand*, salve e comente `revalidate`.
 
 **Issue do questionário** (https://github.com/Subway-Builder-Modded/registry/issues/16506):
-clique em **…** → **Edit** e troque estes campos:
+clique em **…** → **Edit** e deixe as respostas assim:
 
-| Campo | Resposta nova |
+| Campo | Resposta |
 |---|---|
-| What do your population numbers count? | **Everyone of working age (roughly 15–64)** |
+| Same methodology | No — new or different methodology |
+| Where do your job numbers come from? | **A government business register — jobs counted at each company's registered address** |
+| Smallest area for job numbers | **Neighborhoods or districts within a city** |
+| How did you place the jobs? | **Building footprints, split by workplace type using standard assumptions** |
+| What do your population numbers count? | **Employed residents — people with jobs, counted where they live** |
+| Smallest area for population | **Neighborhoods or districts within a city** |
+| How did you place the people? | **Nothing to place — the data is already per building or block** |
 | Commute data from census? | **Partial — per-area totals plus how far or where trips tend to go** |
 | Smallest area for commute data | **Whole cities or municipalities** |
 
-Os outros campos continuam iguais. Acrescente em **Data Source Links**:
+As escolhas de "smallest area" seguem a regra do guia: a área em que o dado é
+publicado. Empregos: a RAIS conta por CEP, mas parte cai na região do CEP ou no
+município, então o meio-termo é bairro/distrito. Moradores: ocupados por área de
+ponderação (bairro/distrito), repartidos nos setores pela população de 15 a 59 anos
+medida em cada setor. O texto abaixo explica tudo isso para o avaliador.
+
+**Data Source Links** (substitua tudo):
 
 ```
+https://ftp.ibge.gov.br/Censos/Censo_Demografico_2022/Agregados_por_Setores_Censitarios/malha_com_atributos/setores/gpkg/UF/SP/SP_setores_CD2022.gpkg
 https://ftp.ibge.gov.br/Censos/Censo_Demografico_2022/Agregados_por_Setores_Censitarios/Agregados_por_Setor_csv/Agregados_por_setores_demografia_BR.zip
+https://ftp.ibge.gov.br/Censos/Censo_Demografico_2022/Microdados_e_Areas_de_Ponderacao/Areas_de_Ponderacao/
 https://sidra.ibge.gov.br/tabela/10329
 https://ftp.ibge.gov.br/Censos/Censo_Demografico_2010/Resultados_Gerais_da_Amostra/Microdados/
+ftp://ftp.mtps.gov.br/pdet/microdados/RAIS/2025/
+https://ftp.ibge.gov.br/Cadastro_Nacional_de_Enderecos_para_Fins_Estatisticos/Censo_Demografico_2022/Arquivos_CNEFE/CSV/Municipio/35_SP/
 https://www.gov.br/inep/pt-br/acesso-a-informacao/dados-abertos/microdados/censo-escolar
 https://www.gov.br/inep/pt-br/acesso-a-informacao/dados-abertos/microdados/censo-da-educacao-superior
+https://download.geofabrik.de/south-america/brazil/sudeste-latest.osm.pbf
 ```
 
-E troque o campo **Methodology** por:
+**Methodology** (substitua tudo):
 
 ```
-UPDATE FOR VERSION 1.1.1 — residents, flows and special demand changed.
+UPDATE FOR VERSION 1.2.0 — jobs, residents and flows changed.
 
-Pipeline: open-source Python generator (https://github.com/venturajpo/saopaulo-subway-builder, release v1.1.1). Map area: São Paulo Macrometropolis bbox (-47.62,-24.06,-45.75,-22.70), 29.3 M residents in 123 municipalities.
+Pipeline: open-source Python generator (https://github.com/venturajpo/saopaulo-subway-builder, release v1.2.0). Map area: São Paulo Macrometropolis bbox (-47.62,-24.06,-45.75,-22.70), 29.3 M residents in 123 municipalities.
 
-RESIDENTS (commuters) — Municipal magnitude: 2022 Census, SIDRA table 10329, employed persons who work away from home, per municipality ("Município de residência - fora do domicílio" + "Outro município"; people working at home are excluded). Fine-scale shape: 2022 Census "Agregados por setores — demografia", measured population aged 15–59 (V01034–V01039) of every census tract. Each tract gets its municipality's commuters × its share of the municipality's 15–59 population (computed over the whole municipality, including tracts outside the map). Tracts with suppressed age cells (0.7% of the population) use the municipal 15–59 share × the tract population. Result: 11.2 M commuters, 38% of residents; the city of São Paulo gets 4.25 M, matching the census count. Tracts are merged into a 600 m grid of demand points (rendering density only). The shape is a working-age proxy anchored to measured municipal employed-resident counts, not measured employed residents per tract.
+RESIDENTS (commuters) — Magnitude: 2022 Census sample results by weighting area (área de ponderação), table 10.1 published by IBGE in 2026: employed persons aged 10+ who work away from home ("Município de residência - fora do domicílio" + "Outro município"), for each of the 1,235 weighting areas covering the map (332 in the city of São Paulo; e.g. the city sums to 4.25 M, matching the municipal table 10329). Fine-scale shape: measured population aged 15–59 of every census tract (2022 Census "Agregados por setores — demografia", V01034–V01039); each tract gets its weighting area's commuters × its share of the area's 15–59 population (area totals include tracts outside the map). Tracts with suppressed age cells (0.7% of the population) use the municipal 15–59 share. Result: 11.2 M commuters, 38% of residents. Tracts are merged into a 600 m grid of demand points (rendering density only). So: measured employed residents at weighting-area grain, spread to tracts by measured working-age counts — not measured employed residents per tract.
+
+JOBS — Formal jobs: RAIS 2025 establishment microdata (Ministry of Labour), active employment links on 31 Dec by establishment, with CEP (postcode) and CNAE class: 11.9 M links in the map's municipalities, 85 k CEPs. Links are counted at the declared establishment address. Two exceptions go to a municipal pool instead of a single CEP (15% of links): outsourced staff who work at the client (CNAE 78 temporary labour, 80 security, 81 cleaning/facilities) and oversized head-office registrations (public administration above 2,000 links at one address, any establishment above 10,000). Placement: each CEP × activity group goes to the CNEFE 2022 non-residential addresses with that CEP (81% of links), weighted by the OSM building's floor area × non-residential share × a generic affinity between activity group (office, retail, industry, warehouse/logistics, education, health, religious, agriculture; from the CNAE division) and building type (from the OSM building tag, CNEFE species inside the building, OSM industrial/commercial landuse, or size: large low footprints = industry, towers with mostly non-residential addresses = office; 19% of work addresses get a type, the rest are neutral). CEPs with no CNEFE work address go to the CEP centroid (4%) or the 5-digit CEP region (14%). The affinity weights are generic rules of thumb, not calibrated to São Paulo. Municipal totals are reconciled to the census flows below (workers arriving in each municipality: 11.1 M), because RAIS counts at the declared address (São Paulo city: 5.48 M in RAIS → 4.96 M by census flows); RAIS covers 94% of the census total and the remainder (informal work) follows the floor area of non-residential buildings.
 
 FLOWS — Two stages, no origin-destination survey.
-(1) Municipal pairs. For each origin municipality: commuters from the residents step (2022); the share staying in the municipality from 2022 Census table 10329 ("fora do domicílio" / ("fora do domicílio" + "Outro município")); and the split of the remaining workers among destination municipalities from the 2010 Census sample microdata (V0660 = "em outro município", V6604 = municipality of work, expanded with V0010 weights; 3,666 municipal pairs inside the map). A gravity seed carries 2% of the out-commuting mass to cover pairs the sample did not record. Result: 80.8% of trips stay in the home municipality (census: 80.8%); e.g. 92% of out-commuters from Guarulhos go to São Paulo, as in 2010. The 2010 matrix is only a prior for the split; all totals are 2022.
-(2) Inside each municipal pair: gravity model between 2.5 km zones (3,817 zones) with OSM car travel times, IPF-balanced to commuters per zone, jobs per zone and the municipal-pair totals from (1) (closure error 0.01%); distance decay calibrated to a 35-minute mean car commute.
+(1) Weighting area → municipality. For each weighting area: its commuters (2022) and the share who work in their own municipality (2022, table 10.1 of that area); the remaining workers are split among destination municipalities by the 2010 Census sample microdata matrix of the area's municipality (V0660 = "em outro município", V6604 = municipality of work, V0010 weights; 3,666 municipal pairs). A gravity seed carries 2% of the out-commuting mass to cover pairs the 2010 sample did not record. Result: 81.4% of trips stay in the home municipality; e.g. 92% of out-commuters from Guarulhos go to São Paulo, as in 2010. The 2010 matrix only sets the split; all totals are 2022. Origin blocks are the weighting area holding most of each 2.5 km zone's commuters (828 blocks in practice, as some central areas are smaller than a zone).
+(2) Inside each block: gravity model between 2.5 km zones with OSM car travel times, IPF-balanced to commuters per zone, jobs per zone and block totals (closure error < 0.01%); distance decay calibrated to a 35-minute mean car commute.
 Workers commuting to municipalities outside the map are redistributed inside it.
 
-JOBS — Inside each municipality: CEMPRE 2021 employment (SIDRA 6450) placed on CNEFE 2022 non-residential addresses weighted by OSM building floor area × non-residential share. Municipal totals are reconciled to the census flows of stage (1) (the workers who arrive in each municipality), because CEMPRE counts jobs at the registered company address: São Paulo city goes from 5.71 M (CEMPRE) to 4.82 M (-16%), Campinas +12%, Guarulhos +19%.
+SPECIAL DEMAND (unscored) — Airports GRU, CGH, VCP and Campo de Marte by annual passengers. Universities: INEP Higher Education Census 2025, in-person undergraduate enrolments per campus, located by CEP and number through CNEFE. Technical schools (ETEC, IF, SENAI, SENAC…): INEP School Census 2025, in-person vocational enrolments per school, matched by name to CNEFE education addresses in their district (60%) or placed at the district centre. 0.6 trips per student per day; 658 k student trips.
 
-SPECIAL DEMAND (unscored) — Airports GRU, CGH, VCP and Campo de Marte by annual passengers. Universities: INEP Higher Education Census 2025, in-person undergraduate enrolments per campus (local de oferta), located by CEP and number through CNEFE (0.81 M enrolments located; 359 addresses with at least 100 daily trips). Technical schools (ETEC, IF, SENAI, SENAC…): INEP School Census 2025, in-person vocational enrolments (QT_MAT_PROF − EAD) per school; INEP no longer publishes addresses, so schools are matched by name to CNEFE education addresses in their district (60%) or placed at the district centre. 0.6 trips per student per day; 658 k student trips.
-
-Vintages: residents 2022, commuting 2022 (pairs 2010), addresses 2022, jobs 2021, students 2025, OSM December 2026.
+Vintages: residents 2022, commuting 2022 (municipal pairs 2010), jobs 2025 (RAIS), addresses 2022, students 2025, OSM December 2026.
 ```
 
 Salve e comente `revalidate` na issue para o robô recalcular a nota.
 
 ## Para lançar uma atualização
 
-1. Mude `VERSION` em `config.py`, por exemplo para `1.1.2`.
+1. Mude `VERSION` em `config.py`, por exemplo para `1.2.1`.
 2. Rode `.venv/bin/python run.py pacote`, ou as etapas que mudaram.
 3. Faça commit e push.
-4. Crie uma Release nova com a tag `v1.1.2` e anexe o zip novo e o `manifest.json`.
+4. Crie uma Release nova com a tag `v1.2.1` e anexe o zip novo e o `manifest.json`.
 
 O Railyard avisa quem já tem o mapa instalado.
