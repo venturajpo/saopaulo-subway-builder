@@ -64,10 +64,9 @@ def water_lonlat(osm, buildings=None):
 
 def depth_bands(water, proj):
     """Lista de (profundidade em m, polígono lon/lat), faixas de 1 m que não se sobrepõem."""
-    W = proj.geom_fwd(water)
-    parts = shapely.get_parts(W)
-    parts = parts[shapely.area(parts) >= C.WATER_DEPTH_MIN_AREA_M2]
-    W = shapely.simplify(shapely.union_all(parts), 2.0)
+    # toda a água entra, até os lagos pequenos (eles ficam só na faixa de 1 m):
+    # com a profundidade ligada, o jogo só desenha a água que tem faixa
+    W = shapely.make_valid(shapely.simplify(proj.geom_fwd(water), 2.0))
     dmax, ramp = C.WATER_MAX_DEPTH_M, C.WATER_DEPTH_RAMP_M
     bands, outer = [], W
     for k in range(1, int(dmax) + 1):

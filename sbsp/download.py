@@ -15,12 +15,17 @@ def run():
     download(C.OSM_URL, C.RAW / "sudeste-latest.osm.pbf", "OpenStreetMap Sudeste")
     download(C.SETORES_URL, C.RAW / "SP_setores_CD2022.gpkg", "setores censitários SP (Censo 2022)")
 
-    cempre = C.RAW / "cempre_sp.json"
-    if not cempre.exists():
-        log("baixando pessoal ocupado por município (IBGE/CEMPRE)")
-        req = urllib.request.Request(C.CEMPRE_URL, headers={"User-Agent": "saopaulo-subway-builder/1.0"})
-        with urllib.request.urlopen(req, timeout=120) as r:
-            cempre.write_bytes(r.read())
+    download(C.DEMOGRAFIA_URL, C.RAW / "demografia" / "Agregados_por_setores_demografia_BR.zip",
+             "moradores por idade em cada setor (Censo 2022)")
+
+    for path, url, what in ((C.RAW / "cempre_sp.json", C.CEMPRE_URL, "pessoal ocupado por município (IBGE/CEMPRE)"),
+                            (C.RAW / "censo2022_trabalho_sp.json", C.TRABALHO_URL,
+                             "ocupados por local de trabalho, por município (Censo 2022)")):
+        if not path.exists():
+            log(f"baixando {what}")
+            req = urllib.request.Request(url, headers={"User-Agent": "saopaulo-subway-builder/1.1"})
+            with urllib.request.urlopen(req, timeout=300) as r:
+                path.write_bytes(r.read())
 
     muns = municipios_no_mapa()
     log(f"{len(muns)} municípios dentro do mapa: " + ", ".join(n for _, n in muns))

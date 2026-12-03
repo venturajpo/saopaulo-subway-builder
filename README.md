@@ -15,22 +15,24 @@ install "São Paulo (Macrometrópole)" directly from the Railyard map browser.
 
 | In the game | Source |
 |---|---|
-| Residents | 2022 Census (IBGE): population of every census tract (`V0001`) |
+| Commuters | 2022 Census (IBGE): in each municipality, the employed people who work away from home (SIDRA table 10329), split among its census tracts by each tract's population aged 15–59 |
 | Jobs | Municipal totals: employed persons from CEMPRE (IBGE). Within each municipality: 2022 CNEFE work addresses (IBGE), weighted by the floor area of the OpenStreetMap building each address belongs to |
-| Commutes | Doubly-constrained gravity model using real car travel times on the OSM road network (São Paulo peak-hour speeds), calibrated to a 35-minute mean |
+| Commutes | Gravity model using real car travel times on the OSM road network (São Paulo peak-hour speeds), balanced to match commuters per zone, jobs per zone and the share of each municipality's workers who work in their own municipality (2022 Census), and calibrated to a 35-minute mean |
 | Airports | GRU, CGH, Viracopos (VCP) and Campo de Marte: one demand point per passenger terminal, scaled by annual passengers like the official cities |
 | Streets, buildings, runways, parks | OpenStreetMap (Geofabrik, Southeast Brazil extract) |
 | Sea | Built from the OSM coastline (`natural=coastline`) |
-| Water depth | **Estimated** from the distance to the shore: shallow at the edge, deepening gradually to 15 m (sea, rivers and reservoirs). Not real bathymetry |
+| Water depth | **Estimated** from the distance to the shore: shallow at the edge, deepening gradually to 15 m (sea, rivers, reservoirs and small lakes). Not real bathymetry |
 
 Buried or culverted streams (`tunnel=*`, negative `layer`, `covered=yes`) are left out.
 
 ### Numbers
 
 - 29.3 million residents (2022 Census); the city of São Paulo has 11,451,999, matching IBGE.
-- 14.7 million daily commuters in 73,416 pops of 200 people, 15,060 demand points.
-- Mean car commute 36 min, mean distance 17 km.
-- 2.38 million buildings and 411 thousand road segments.
+- 11.2 million daily commuters (38% of residents) in 55,996 pops of 200 people, 14,212 demand points.
+  In the city of São Paulo: 4.25 million, matching the census count of people who work away from home.
+- 77% of commutes stay inside the home municipality (2022 Census: 81%).
+- Mean car commute 36 min, mean distance 18 km.
+- 2.38 million buildings and 411 thousand road segments (1.9 million vertices).
 - Biggest job centres: Centro (Sé/República), Avenida Paulista, Brás, Faria Lima,
   Berrini, Congonhas, GRU airport and downtown Campinas.
 
@@ -38,7 +40,10 @@ Buried or culverted streams (`tunnel=*`, negative `layer`, `covered=yes`) are le
 
 - Municipal job totals are official (CEMPRE), but where the jobs are **inside** each
   municipality is estimated from addresses and building floor area.
-- Commutes come from a gravity model, not from an origin–destination survey.
+- Commuters per tract follow the tract's 15–59 population, not a measured count of
+  employed residents per tract (the census publishes employment only per municipality).
+- Commutes come from a gravity model, not from an origin–destination survey. Census
+  data only fixes how many stay in their own municipality, not where the others go.
 - Building heights exist only where OSM has `height` or `building:levels`; other
   buildings default to 6 m.
 - Water depth is synthetic (see above).
@@ -46,7 +51,7 @@ Buried or culverted streams (`tunnel=*`, negative `layer`, `covered=yes`) are le
 ## Building the map yourself
 
 Needs Python 3.11+ and about 10 GB of free disk space. The script downloads all
-source data (OSM, IBGE census tracts, CNEFE, CEMPRE) on its own.
+source data (OSM, IBGE census tracts and age groups, CNEFE, CEMPRE, census commuting) on its own.
 
 ```bash
 python -m venv .venv
@@ -60,11 +65,22 @@ The result is `output/SAO-sao-paulo-<version>.zip`. Steps can be run one at a ti
 `.venv/bin/python run.py demanda pacote`.
 
 Settings are in [`config.py`](config.py): `AREA = "rmsp_jundiai"` builds a smaller
-map (Greater São Paulo + Jundiaí), and you can change the commute rate, target
-commute time, airport passengers, water depth and default river width.
+map (Greater São Paulo + Jundiaí), and you can change the target commute time,
+airport passengers, water depth, default river width and road simplification.
 
 ## Changelog
 
+- **1.1.0**:
+  - Water no longer disappears in places: the depth layer, which is what the game draws
+    when depth is on, now covers all water at every zoom level, including small lakes.
+  - Lighter map: road geometry simplified (vertices within 2 m of the line removed), half the
+    points and a roads file the size of Tokyo's.
+  - Commuters now come from the census count of people who work away from home, spread by
+    each tract's working-age (15–59) population, instead of 50% of everyone. About 24% fewer
+    pops, closer to reality.
+  - Commutes respect the census share of workers who stay in their own municipality.
+  - Airports no longer flicker: grass and woods inside airports are cut out of the parks
+    layer, and water is cut out of the airports.
 - **1.0.4**: parks and commercial areas no longer overlap water (visual flicker).
 - **1.0.3**: buried/culverted streams removed; default river width 15 m; water never covers buildings.
 - **1.0.2**: water depth for the sea, rivers and reservoirs.

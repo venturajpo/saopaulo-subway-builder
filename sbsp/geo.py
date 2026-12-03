@@ -27,7 +27,9 @@ def write_roads(osm):
     for r in osm["roads"]:
         if r["highway"] not in GEOJSON_ROADS:
             continue
-        g = shapely.LineString(r["coords"])
+        # tira os vértices que desviam menos de ~2 m da linha (as pontas ficam,
+        # então os cruzamentos continuam ligados): metade dos pontos, menos memória
+        g = shapely.simplify(shapely.LineString(r["coords"]), C.ROAD_SIMPLIFY_M / 111_000)
         if not clip.contains(g):
             g = g.intersection(clip)
             if g.is_empty:

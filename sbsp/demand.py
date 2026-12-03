@@ -1,12 +1,15 @@
 """Etapa 5: demanda (demand_data.json).
 
-- Moradores: população de cada setor censitário do Censo 2022 (IBGE).
+- Viajantes (moradores que vão trabalhar): em cada município, os ocupados que
+  trabalham fora de casa (Censo 2022, tabela 10329), repartidos entre os setores
+  censitários pela população de 15 a 59 anos de cada setor (Censo 2022).
 - Empregos: total por município do CEMPRE (IBGE), distribuído dentro do município
   pela área construída dos prédios do OSM que têm endereços não residenciais no
   CNEFE 2022 (IBGE).
-- Viagens casa→trabalho: modelo gravitacional duplamente restrito com tempo de
-  carro real calculado na malha viária do OSM, calibrado para um tempo médio de
-  viagem (config.TARGET_MEAN_COMMUTE_MIN).
+- Viagens casa→trabalho: modelo gravitacional com tempo de carro real na malha
+  viária do OSM, balanceado para fechar viajantes por zona, empregos por zona e a
+  fração de cada município que trabalha no próprio município (Censo 2022), e
+  calibrado para um tempo médio de viagem (config.TARGET_MEAN_COMMUTE_MIN).
 - Aeroportos: pontos nos terminais do OSM, atraindo viagens de toda a região.
 """
 import csv
@@ -42,7 +45,52 @@ def _int(v):
 
 
 # --------------------------------------------------------------------------- dados
+def load_working_age():
+    """Moradores de 15 a 59 anos e total de moradores de cada setor de SP (Censo 2022).
+
+    Setores pequenos têm valores suprimidos pelo IBGE ("X"): ficam como None e
+    recebem depois a proporção de 15–59 anos do município."""
+    zpath = C.RAW / "demografia" / "Agregados_por_setores_demografia_BR.zip"
+    wa, tot = {}, {}
+    with zipfile.ZipFile(zpath) as z:
+        name = next(n for n in z.namelist() if n.lower().endswith(".csv"))
+        with z.open(name) as fh:
+            rd = csv.reader(io.TextIOWrapper(fh, encoding="latin-1", newline=""), delimiter=";")
+            head = next(rd)
+            ic = head.index("CD_setor")
+            iwa = [head.index(c) for c in C.WORKING_AGE_COLS]
+            itot = head.index("V01006")
+            for r in rd:
+                cd = r[ic]
+                if not cd.startswith("35"):
+                    continue
+                vals = [r[i] for i in iwa]
+                wa[cd] = None if any(not v.isdigit() for v in vals) else sum(int(v) for v in vals)
+                tot[cd] = int(r[itot]) if r[itot].isdigit() else None
+    return wa, tot
+
+
+def load_work_location():
+    """Por município (Censo 2022, tabela 10329): ocupados que trabalham fora de casa
+    e quantos deles trabalham no próprio município."""
+    data = json.loads((C.RAW / "censo2022_trabalho_sp.json").read_text())
+    by = defaultdict(dict)
+    for row in data[1:]:
+        if row["V"].isdigit():
+            by[int(row["D1C"])][row["D4C"]] = int(row["V"])
+    out = {}
+    for m, v in by.items():
+        own, other = v.get("12169", 0), v.get("12188", 0)
+        if own + other > 0:
+            out[m] = (own + other, own / (own + other))  # (trabalham fora de casa, fração no próprio município)
+    return out
+
+
 def load_residents():
+    """Setores do Censo 2022 dentro do mapa, com moradores e viajantes.
+
+    Viajantes de cada setor = ocupados do município que trabalham fora de casa
+    (Censo 2022) × participação do setor na população de 15 a 59 anos do município."""
     cols = ["CD_SETOR", "CD_MUN", "NM_MUN", "NM_DIST", "NM_BAIRRO", "V0001"]
     rows, geoms, srs = read_gpkg(C.RAW / "SP_setores_CD2022.gpkg", cols, bbox=C.BBOX)
     pts = shapely.point_on_surface(geoms)
@@ -51,8 +99,42 @@ def load_residents():
     x0, y0, x1, y1 = C.BBOX
     keep = (xy[:, 0] >= x0) & (xy[:, 0] <= x1) & (xy[:, 1] >= y0) & (xy[:, 1] <= y1) & (pop > 0)
     rows = [r for r, k in zip(rows, keep) if k]
-    log(f"Censo 2022: {keep.sum()} setores com moradores, {pop[keep].sum():,.0f} pessoas dentro do mapa (SRS {srs})")
-    return rows, xy[keep], pop[keep]
+    xy, pop = xy[keep], pop[keep]
+    log(f"Censo 2022: {len(rows)} setores com moradores, {pop.sum():,.0f} pessoas dentro do mapa (SRS {srs})")
+
+    wa, tot = load_working_age()
+    work = load_work_location()
+    # 15–59 anos e moradores de cada município inteiro (inclusive a parte fora do mapa)
+    m_wa, m_tot_known, m_tot = defaultdict(float), defaultdict(float), defaultdict(float)
+    for cd, w in wa.items():
+        m = int(cd[:7])
+        if tot[cd]:
+            m_tot[m] += tot[cd]
+            if w is not None:
+                m_wa[m] += w
+                m_tot_known[m] += tot[cd]
+    share = {m: m_wa[m] / m_tot_known[m] for m in m_tot_known if m_tot_known[m] > 0}
+    m_wa_full = {m: m_wa[m] + share.get(m, 0.6) * (m_tot[m] - m_tot_known[m]) for m in m_tot}
+
+    mun = np.array([int(r["CD_MUN"]) for r in rows], dtype=np.int64)
+    w_age = np.empty(len(rows))
+    suppressed = 0
+    for i, r in enumerate(rows):
+        w = wa.get(str(r["CD_SETOR"]))
+        if w is None:
+            suppressed += pop[i]
+            w = pop[i] * share.get(mun[i], 0.6)
+        w_age[i] = w
+    rate = np.array([work[m][0] / m_wa_full[m] if m in work and m_wa_full.get(m) else np.nan for m in mun])
+    missing = np.isnan(rate)
+    commuters = np.where(missing, pop * C.COMMUTE_RATE, w_age * np.nan_to_num(rate))
+    log(f"  15 a 59 anos: {w_age.sum():,.0f} pessoas ({suppressed / pop.sum():.1%} da população em setores "
+        f"com idade suprimida, que usam a proporção do município)")
+    log(f"  trabalham fora de casa (Censo 2022, por município): {commuters.sum():,.0f} viajantes "
+        f"({commuters.sum() / pop.sum():.1%} da população)"
+        + (f"; {pop[missing].sum():,.0f} pessoas sem dado do município usam {C.COMMUTE_RATE:.0%}" if missing.any() else ""))
+    contain = {m: c for m, (_, c) in work.items()}
+    return rows, xy, pop, commuters, mun, contain
 
 
 NONRES = (2, 3, 4, 5, 6, 8)  # espécies do CNEFE que são locais de trabalho
@@ -150,7 +232,7 @@ def load_jobs():
     w = w * scale
     tot = sum(cempre[m] * frac.get(m, 1.0) for m in wsum if m in cempre)
     log(f"CEMPRE: {tot:,.0f} pessoas ocupadas nos municípios do mapa ({len(ratio)} municípios com dado)")
-    return np.column_stack([lon, lat]), w
+    return np.column_stack([lon, lat]), w, mun
 
 
 # --------------------------------------------------------------------------- malha viária
@@ -265,33 +347,66 @@ def airport_terminals(osm):
 
 
 # --------------------------------------------------------------------------- modelo
-def furness(O, D, F, iters=300, tol=1e-4):
-    """Balanceamento duplo: linhas somam O (moradores) e colunas somam D (empregos)."""
+def furness(O, D, F, zm=None, target=None, iters=300, tol=1e-4):
+    """Balanceamento: linhas somam O (viajantes) e colunas somam D (empregos).
+
+    Com `zm` (município de cada zona) e `target` (fração dos viajantes de cada município
+    que trabalha no próprio município, do Censo), um terceiro fator por município ajusta
+    as viagens internas até essa fração bater (IPF com três restrições)."""
     a = np.ones(len(O))
     b = np.ones(len(D))
+    if zm is not None:
+        nm = len(target)
+        has = ~np.isnan(target)
+        t = np.where(has, target, 0.5)
+        same = (zm[:, None] == zm[None, :]) & has[zm][:, None]
+        g = np.ones(nm)
+    K = F
     for _ in range(iters):
-        a = np.where(O > 0, O / np.maximum(F @ b, 1e-300), 0)
-        b = np.where(D > 0, D / np.maximum(F.T @ a, 1e-300), 0)
-        err = np.abs(a * (F @ b) - O).sum() / O.sum()
+        if zm is not None:
+            K = F * np.where(same, g[zm][:, None], 1.0)
+        a = np.where(O > 0, O / np.maximum(K @ b, 1e-300), 0)
+        b = np.where(D > 0, D / np.maximum(K.T @ a, 1e-300), 0)
+        err = np.abs(a * (K @ b) - O).sum() / O.sum()
+        if zm is not None:
+            M = (a[:, None] * K) * b[None, :]
+            st = np.bincount(zm, M.sum(1), nm)
+            si = np.bincount(zm, (M * same).sum(1), nm)
+            s = np.divide(si, st, out=np.zeros(nm), where=st > 0)
+            ok = has & (s > 1e-9) & (s < 1 - 1e-9)
+            # passo amortecido e limitado: num município com poucos empregos a meta
+            # pode ser inalcançável, e o fator não pode ir ao infinito
+            g[ok] *= np.sqrt((t[ok] / (1 - t[ok])) / (s[ok] / (1 - s[ok])))
+            np.clip(g, 1e-3, 1e3, out=g)
+            err += (np.abs(s - t)[ok] * st[ok]).sum() / st.sum()
         if err < tol:
             break
-    return (a[:, None] * F) * b[None, :]
+    return (a[:, None] * K) * b[None, :]
 
 
-def gravity(O, D, T, target_s):
+def gravity(O, D, T, target_s, zm=None, contain=None):
     # subtrair o mínimo de cada linha evita underflow e não muda o resultado balanceado
     Tn = T - T.min(axis=1, keepdims=True)
     lo, hi = 1e-6, 5e-2
-    for _ in range(25):
+    for _ in range(20):  # busca do beta com balanceamento mais folgado (rápido)
         beta = math.sqrt(lo * hi)
-        M = furness(O, D, np.exp(-beta * Tn))
+        M = furness(O, D, np.exp(-beta * Tn), zm, contain, iters=80, tol=1e-3)
         mean = (M * T).sum() / M.sum()
         if mean > target_s:
             lo = beta
         else:
             hi = beta
+    M = furness(O, D, np.exp(-beta * Tn), zm, contain)
+    mean = (M * T).sum() / M.sum()
     log(f"modelo gravitacional: beta={beta * 60:.4f}/min, tempo médio de carro {mean / 60:.1f} min, "
         f"erro de balanço {np.abs(M.sum(1) - O).sum() / O.sum():.2%}")
+    if zm is not None:
+        has = ~np.isnan(contain)
+        same = (zm[:, None] == zm[None, :]) & has[zm][:, None]
+        rows = has[zm]
+        got = (M * same)[rows].sum() / M[rows].sum()
+        want = (np.bincount(zm, M.sum(1), len(contain)) * np.nan_to_num(contain)).sum() / M[rows].sum()
+        log(f"  viagens dentro do próprio município: {got:.1%} (Censo 2022: {want:.1%})")
     return M
 
 
@@ -314,14 +429,14 @@ def run():
     with open(C.WORK / "osm.pkl", "rb") as f:
         osm = pickle.load(f)
 
-    setores, sxy, spop = load_residents()
-    jxy, jw = load_jobs()
+    setores, sxy, spop, scom, smun, contain = load_residents()
+    jxy, jw, jmun = load_jobs()
     airports = airport_terminals(osm)
 
     total_pop = spop.sum()
-    N = total_pop * C.COMMUTE_RATE
+    N = scom.sum()
     air_jobs = sum(a["jobs"] for a in airports)
-    log(f"viagens diárias: {N:,.0f} ({C.COMMUTE_RATE:.0%} de {total_pop:,.0f}); aeroportos {air_jobs:,.0f}")
+    log(f"viagens diárias: {N:,.0f} ({N / total_pop:.0%} de {total_pop:,.0f}); aeroportos {air_jobs:,.0f}")
 
     # ---- pontos de demanda: grade de POINT_GRID_M metros
     def cell(xy, size):
@@ -329,23 +444,27 @@ def run():
         return np.floor(x / size).astype(np.int64), np.floor(y / size).astype(np.int64)
 
     acc = defaultdict(lambda: np.zeros(5))  # res, jobs, sum(w*lon), sum(w*lat), sum(w)
+    cmun = defaultdict(lambda: defaultdict(float))  # peso de cada município na célula
     rcx, rcy = cell(sxy, C.POINT_GRID_M)
     jcx, jcy = cell(jxy, C.POINT_GRID_M)
-    rshare = spop / spop.sum()
+    rshare = scom / scom.sum()
     jshare = jw / jw.sum()
-    for cx, cy, (lo, la), p, s in zip(rcx, rcy, sxy, spop, rshare):
+    for cx, cy, (lo, la), p, s, m in zip(rcx, rcy, sxy, scom, rshare, smun):
         a = acc[(cx, cy)]; a[0] += p; a[2] += s * lo; a[3] += s * la; a[4] += s
-    for cx, cy, (lo, la), w, s in zip(jcx, jcy, jxy, jw, jshare):
+        cmun[(cx, cy)][m] += s
+    for cx, cy, (lo, la), w, s, m in zip(jcx, jcy, jxy, jw, jshare, jmun):
         a = acc[(cx, cy)]; a[1] += w; a[2] += s * lo; a[3] += s * la; a[4] += s
+        cmun[(cx, cy)][m] += s
     keys = list(acc)
     arr = np.array([acc[k] for k in keys])
+    P_mun = [max(cmun[k].items(), key=lambda kv: kv[1])[0] for k in keys]
     P_res, P_job = arr[:, 0], arr[:, 1]
     P_lon, P_lat = arr[:, 2] / arr[:, 4], arr[:, 3] / arr[:, 4]
     P_id = [f"{C.CODE}_{k[0]}_{k[1]}" for k in keys]
     # aeroportos entram como pontos próprios
     n_regular = len(keys)
     for a in airports:
-        P_id.append(a["id"]); P_res = np.append(P_res, 0); P_job = np.append(P_job, 0)
+        P_id.append(a["id"]); P_res = np.append(P_res, 0); P_job = np.append(P_job, 0); P_mun.append(-1)
         P_lon = np.append(P_lon, a["lon"]); P_lat = np.append(P_lat, a["lat"])
     is_air = np.arange(len(P_id)) >= n_regular
     air_jobs_arr = np.array([0.0] * n_regular + [a["jobs"] for a in airports])
@@ -371,6 +490,17 @@ def run():
     Z_x = np.bincount(P_zone, weights=pxy[:, 0] * (P_res + P_job + 1e-9), minlength=nz) / wsum
     Z_y = np.bincount(P_zone, weights=pxy[:, 1] * (P_res + P_job + 1e-9), minlength=nz) / wsum
     Z_node, Z_acc = roads.snap(np.column_stack([Z_x, Z_y]))
+    # município de cada zona = o que tem mais viajantes + empregos nela
+    mun_list = sorted({m for m in P_mun if m != -1})
+    mun_idx = {m: i for i, m in enumerate(mun_list)}
+    zw = defaultdict(lambda: defaultdict(float))
+    for z, m, wgt in zip(P_zone, P_mun, P_res + P_job):
+        if m != -1:
+            zw[z][m] += wgt
+    zm = np.full(nz, len(mun_list))  # índice extra = sem município (aeroportos)
+    for z, d in zw.items():
+        zm[z] = mun_idx[max(d.items(), key=lambda kv: kv[1])[0]]
+    target = np.array([contain.get(m, np.nan) for m in mun_list] + [np.nan])
     log(f"{nz} zonas de {C.ZONE_GRID_M} m; calculando tempos de carro entre zonas...")
     rows = roads.times(list(Z_node), [Z_node] * nz)
     T = np.array(rows) + Z_acc[:, None] + Z_acc[None, :]
@@ -387,7 +517,7 @@ def run():
     O = np.maximum(Z_res - F.sum(axis=1), 0)
     D = Z_job.copy(); D[air_z] = 0
     D = D / D.sum() * O.sum()
-    F += gravity(O, D, T, C.TARGET_MEAN_COMMUTE_MIN * 60)
+    F += gravity(O, D, T, C.TARGET_MEAN_COMMUTE_MIN * 60, zm, target)
 
     # ---- pops de POP_SIZE pessoas
     expected = F / C.POP_SIZE

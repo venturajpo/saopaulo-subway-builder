@@ -80,15 +80,17 @@ def prepare():
     L["water"] = Layer(list(water_parts), [{} for _ in water_parts])
     water_tree = shapely.STRtree(water_parts)
 
-    def minus_water(geoms, label):
-        """Tira a água de cima de parques etc. — áreas sobrepostas piscam no jogo."""
+    def minus(geoms, cut_parts, label, what):
+        """Recorta `cut_parts` de cima de `geoms`: o jogo desenha parques, aeroportos e
+        água como camadas planas na mesma altura, e onde duas se sobrepõem a imagem pisca."""
         geoms = np.array(geoms, dtype=object)
-        gi, wi = water_tree.query(geoms, predicate="intersects")
+        tree = shapely.STRtree(cut_parts)
+        gi, wi = tree.query(geoms, predicate="intersects")
         for i in np.unique(gi):
-            geoms[i] = shapely.make_valid(shapely.difference(geoms[i], shapely.union_all(water_parts[wi[gi == i]])))
+            geoms[i] = shapely.make_valid(shapely.difference(geoms[i], shapely.union_all(cut_parts[wi[gi == i]])))
         geoms = shapely.get_parts(geoms)  # multipolígonos viram polígonos; coleções viram partes
         geoms = geoms[np.isin(shapely.get_type_id(geoms), (3,)) & (shapely.area(geoms) > 1.0)]
-        log(f"  {len(np.unique(gi))} {label} recortados da água")
+        log(f"  {len(np.unique(gi))} {label} recortados {what}")
         return geoms
 
     # profundidade (aparece na visão subterrânea do jogo)
@@ -105,12 +107,14 @@ def prepare():
     else:
         log("AVISO: sem depth_bands.pkl, o mapa vai sair sem profundidade (rode a etapa 'profundidade')")
 
-    parks = minus_water(geom_to_merc(polys(osm["parks"])), "parques")
+    aer = minus(geom_to_merc(polys([a["wkb"] for a in osm["aerodromes"]])), water_parts, "aeroportos", "da água")
+    L["airports"] = Layer(aer, [{} for _ in aer])
+
+    # gramados e bosques dentro dos aeroportos saem dos parques
+    parks = minus(geom_to_merc(polys(osm["parks"])), water_parts, "parques", "da água")
+    parks = minus(parks, aer, "parques", "dos aeroportos")
     parea = shapely.area(parks) * cos2
     L["parks"] = Layer(parks, [{"area": float(a)} for a in parea])
-
-    aer = geom_to_merc(polys([a["wkb"] for a in osm["aerodromes"]]))
-    L["airports"] = Layer(aer, [{} for _ in aer])
 
     L["landuse"] = Layer(np.concatenate([parks, aer]),
                          [{"kind": "park"} for _ in parks] + [{"kind": "aerodrome"} for _ in aer])
@@ -123,6 +127,9 @@ def prepare():
     gi, wi = water_tree.query(com, predicate="intersects")
     for i in np.unique(gi):
         com[i] = shapely.make_valid(shapely.difference(com[i], shapely.union_all(water_parts[wi[gi == i]])))
+    gi, ai = shapely.STRtree(aer).query(com, predicate="intersects")
+    for i in np.unique(gi):
+        com[i] = shapely.make_valid(shapely.difference(com[i], shapely.union_all(aer[ai[gi == i]])))
     keep = ~shapely.is_empty(com) & (shapely.area(com) > 1.0)
     com, kinds = com[keep], [k for k, o in zip(kinds, keep) if o]
     carea = shapely.area(com) * cos2
@@ -146,6 +153,48 @@ def prepare():
         log(f"  camada {k}: {len(v.geoms)} feições")
 
 
+def fill_depth_gaps(layers, water_geoms, px):
+    """Faz a camada de profundidade cobrir toda a água do tile.
+
+    Com a profundidade ligada, o jogo esconde a camada `water` e desenha só a
+    `ocean_foundations`. As faixas de profundidade são finas (10 a 40 m) e somem na
+    simplificação dos zooms afastados, deixando buracos. O que sobrar da água sem
+    faixa vira polígono com a profundidade da faixa mais próxima, sem sobrepor nada
+    (sobreposição faz a água piscar)."""
+    of = next((lay for lay in layers if lay["name"] == "ocean_foundations"), None)
+    bands = [f["geometry"] for f in of["features"]] if of else []
+    def uncovered(grid):
+        water = shapely.union_all(shapely.make_valid(np.array(water_geoms, dtype=object)), grid_size=grid)
+        if not bands:
+            return water
+        covered = shapely.union_all(shapely.make_valid(np.array(bands, dtype=object)), grid_size=grid)
+        return shapely.difference(water, covered, grid_size=grid)
+
+    # primeiro direto na grade do tile; se o GEOS reclamar da topologia, sem grade
+    try:
+        gap = uncovered(px)
+    except shapely.errors.GEOSException:
+        try:
+            gap = shapely.set_precision(shapely.make_valid(uncovered(None)), px)
+        except shapely.errors.GEOSException:
+            return
+    parts = shapely.get_parts(gap)
+    parts = parts[(shapely.get_type_id(parts) == 3) & (shapely.area(parts) > (0.5 * px) ** 2)]
+    if not len(parts):
+        return
+    if bands:
+        src, near = shapely.STRtree(bands).query_nearest(parts, all_matches=False)
+        depth = np.full(len(parts), -1)
+        depth[src] = [of["features"][j]["properties"]["depth_min"] for j in near]
+    else:
+        depth = np.full(len(parts), -1)
+    feats = [{"geometry": p, "properties": {"depth_min": int(d)}} for p, d in zip(parts, depth)]
+    if of:
+        of["features"] += feats
+    else:
+        layers.append({"name": "ocean_foundations", "features": feats})
+
+
 def render(task):
     z, x, y = task
     minx, miny, maxx, maxy = tile_bounds(z, x, y)
@@ -153,6 +202,7 @@ def render(task):
     buf = BUFFER_PX * px
     qbox = (minx - buf, miny - buf, maxx + buf, maxy + buf)
     layers = []
+    water_geoms = None
     for name, lay in L.items():
         if z < lay.minzoom or lay.tree is None:
             continue
@@ -169,6 +219,10 @@ def render(task):
             g = shapely.clip_by_rect(g, *qbox)
             g = shapely.simplify(g, px * (0.5 if z >= 14 else 1.0), preserve_topology=False)
             g = shapely.make_valid(g)
+            if name in ("water", "ocean_foundations"):
+                # alinha à grade do tile: a gravação arredonda as coordenadas para essa
+                # grade, o que invalidava (e descartava) as faixas finas de profundidade
+                g = shapely.set_precision(g, px)
             good = ~shapely.is_empty(g) & np.isin(shapely.get_type_id(g), (3, 6, 7))
             if name not in ("water", "ocean_foundations"):
                 good &= shapely.area(g) > 0
@@ -186,8 +240,12 @@ def render(task):
             out = list(zip(idx, g))
         if not out:
             continue
+        if name == "water":
+            water_geoms = [gg for _, gg in out]
         feats = [{"geometry": gg, "properties": lay.props[gi]} for gi, gg in out]
         layers.append({"name": name, "features": feats})
+    if water_geoms and "ocean_foundations" in L:
+        fill_depth_gaps(layers, water_geoms, px)
     if not layers:
         return z, x, y, None
     data = mapbox_vector_tile.encode(layers, default_options={

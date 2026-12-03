@@ -32,11 +32,11 @@ CODE = _A["code"]       # código da cidade no jogo (2 a 4 letras maiúsculas)
 NAME = _A["name"]
 COUNTRY = "BR"
 CREATOR = "joao"
-VERSION = "1.0.4"
+VERSION = "1.1.0"
 REGISTRY_ID = "sao-paulo-macrometropole"  # Map ID no registro do Railyard
 GAME_VERSION_RANGE = ">=1.8.0"            # versões do Subway Builder em que o mapa foi testado
 DESCRIPTION = (
-    _A["desc"] + " Moradores por setor censitário do Censo 2022 (IBGE); empregos do "
+    _A["desc"] + " Trabalhadores por setor censitário do Censo 2022 (IBGE); empregos do "
     "CEMPRE (IBGE) distribuídos pelos endereços do CNEFE 2022 e prédios do OSM; ruas, "
     "prédios e aeroportos do OpenStreetMap. Dados do mapa © colaboradores do OpenStreetMap (ODbL)."
 )
@@ -47,10 +47,13 @@ INITIAL_VIEW = {"latitude": -23.5505, "longitude": -46.6340, "zoom": 11, "bearin
 MIN_ZOOM = _A["min_zoom"]
 
 # --- Demanda --------------------------------------------------------------------
-# Fração dos moradores que faz uma viagem diária casa→trabalho/estudo.
-# (No IBGE, ~50% da população da RMSP está ocupada; as cidades do jogo usam
-#  entre 50% e 75% da população como "residents".)
-COMMUTE_RATE = 0.50
+# Quem viaja para o trabalho sai do Censo 2022: em cada município, os ocupados que
+# trabalham fora de casa (tabela 10329) são repartidos entre os setores pela
+# população de 15 a 59 anos de cada setor. Também do Censo vem a fração desses
+# trabalhadores que fica no próprio município, que o modelo de viagens respeita.
+# COMMUTE_RATE só é usado se faltar o dado de algum município.
+COMMUTE_RATE = 0.40
+WORKING_AGE_COLS = ("V01034", "V01035", "V01036", "V01037", "V01038", "V01039")  # 15 a 59 anos
 POP_SIZE = 200              # pessoas por "pop" (o jogo usa sempre 200)
 POINT_GRID_M = 600          # tamanho da célula que agrupa setores em pontos de demanda
 ZONE_GRID_M = 2500          # células maiores usadas no modelo de viagens
@@ -84,7 +87,6 @@ AIRPORT_DECAY_MIN = 60       # passageiros vêm de longe: decaimento bem mais fr
 # profundidade = MAX × (1 − e^(−distância/RAMPA)). Vale para mar, rios e represas.
 WATER_MAX_DEPTH_M = 15.0
 WATER_DEPTH_RAMP_M = 150.0      # maior = afunda mais devagar a partir da margem
-WATER_DEPTH_MIN_AREA_M2 = 2000  # lagos/lagoas menores que isso ficam sem profundidade
 # Largura usada para rios que no OSM são só uma linha e não têm `width`.
 # (Os rios grandes, como Tietê e Pinheiros, já têm o contorno desenhado no OSM.)
 RIVER_DEFAULT_WIDTH_M = 15.0
@@ -97,7 +99,10 @@ ROAD_SPEEDS_KMH = {
     "tertiary": 22, "tertiary_link": 20, "unclassified": 20, "residential": 18,
     "living_street": 10, "service": 12,
 }
-PARKING_OVERHEAD_S = 180     # tempo fixo para estacionar/sair da garagem
+# Ruas do roads.geojson: vértices que desviam menos que isso da linha são removidos.
+# O jogo guarda todas as ruas na memória; com 2 m o arquivo cai à metade sem mudar o desenho.
+ROAD_SIMPLIFY_M = 2.0
+PARKING_OVERHEAD_S = 180    # tempo fixo para estacionar/sair da garagem
 
 # --- Mapa (tiles) ---------------------------------------------------------------
 TILE_MIN_ZOOM = 5
@@ -118,3 +123,11 @@ SETORES_URL = ("https://ftp.ibge.gov.br/Censos/Censo_Demografico_2022/"
                "SP_setores_CD2022.gpkg")
 CNEFE_DIR_URL = ("https://ftp.ibge.gov.br/Cadastro_Nacional_de_Enderecos_para_Fins_Estatisticos/"
                  "Censo_Demografico_2022/Arquivos_CNEFE/CSV/Municipio/35_SP/")
+# Moradores por idade em cada setor (Censo 2022, Agregados por setores: demografia)
+DEMOGRAFIA_URL = ("https://ftp.ibge.gov.br/Censos/Censo_Demografico_2022/"
+                  "Agregados_por_Setores_Censitarios/Agregados_por_Setor_csv/"
+                  "Agregados_por_setores_demografia_BR.zip")
+# Ocupados por local de trabalho, por município (Censo 2022, SIDRA tabela 10329):
+# total, no próprio domicílio, no município fora de casa, em outro município
+TRABALHO_URL = ("https://apisidra.ibge.gov.br/values/t/10329/n6/in%20n3%2035/v/13373/p/all/"
+                "c469/79176,12168,12169,12188/c2/6794/c386/9680/c2087/79177")
