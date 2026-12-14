@@ -90,17 +90,22 @@ def depth_index(bands):
     x0, y0, x1, y1 = C.BBOX
     sx = CS / math.cos(math.radians((y0 + y1) / 2))
     nx, ny = math.ceil((x1 - x0) / sx), math.ceil((y1 - y0) / CS)
-    gx, gy = np.meshgrid(np.arange(nx), np.arange(ny), indexing="ij")
+    # as faixas são recortadas em blocos de CHUNK×CHUNK células; cada pedaço entra na
+    # lista de todas as células que o retângulo dele toca (o formato permite isso)
+    f = C.DEPTH_INDEX_CHUNK
+    gx, gy = np.meshgrid(np.arange(math.ceil(nx / f)), np.arange(math.ceil(ny / f)), indexing="ij")
     gx, gy = gx.ravel(), gy.ravel()
-    cells = shapely.box(x0 + gx * sx, y0 + gy * CS, x0 + (gx + 1) * sx, y0 + (gy + 1) * CS)
+    cells = shapely.box(x0 + gx * sx * f, y0 + gy * CS * f, x0 + (gx + 1) * sx * f, y0 + (gy + 1) * CS * f)
     tree = shapely.STRtree(cells)
+    m2 = (111320 * math.cos(math.radians((y0 + y1) / 2))) * 110574  # m² por grau²
 
     items = []
     for k, band in bands:
-        # ~5 m de tolerância: o jogo só precisa saber a profundidade, não o contorno exato
-        band = shapely.make_valid(shapely.simplify(band, 0.00005))
-        polys = shapely.get_parts(band)
-        polys = polys[np.isin(shapely.get_type_id(polys), (3, 6))]
+        # o jogo só precisa saber a profundidade, não o contorno exato
+        band = shapely.make_valid(shapely.simplify(band, C.DEPTH_INDEX_SIMPLIFY_M / 111000))
+        polys = shapely.get_parts(shapely.get_parts(band))
+        polys = polys[shapely.get_type_id(polys) == 3]
+        polys = polys[shapely.area(polys) * m2 >= C.DEPTH_INDEX_MIN_M2]
         pi, ci = tree.query(polys, predicate="intersects")
         pieces = shapely.intersection(polys[pi], cells[ci])
         for piece in shapely.get_parts(pieces):
@@ -136,6 +141,14 @@ def run():
     bands = depth_bands(water, proj)
     with open(C.WORK / "depth_bands.pkl", "wb") as f:
         pickle.dump([(k, shapely.to_wkb(g)) for k, g in bands], f)
+    write_index(bands)
+
+
+def write_index(bands=None):
+    """Só o ocean_depth_index.json, a partir das faixas já calculadas (depth_bands.pkl)."""
+    if bands is None:
+        with open(C.WORK / "depth_bands.pkl", "rb") as f:
+            bands = [(k, shapely.from_wkb(g)) for k, g in pickle.load(f)]
     log("montando ocean_depth_index.json...")
     idx = depth_index(bands)
     C.OUT.mkdir(parents=True, exist_ok=True)

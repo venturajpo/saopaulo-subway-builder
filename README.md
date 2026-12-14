@@ -77,10 +77,18 @@ The result is `output/SAO-sao-paulo-<version>.zip`. Steps can be run one at a ti
 
 Settings are in [`config.py`](config.py): `AREA = "rmsp_jundiai"` builds a smaller
 map (Greater São Paulo + Jundiaí), and you can change the target commute time,
-airport passengers, water depth, default river width and road simplification.
+airport passengers, water depth, default river width, road simplification and what
+goes into the building and water collision indexes.
 
 ## Changelog
 
+- **1.2.1**: lighter map for the game, with the same look and demand.
+  - Roads: consecutive pieces of the same street are merged into one line, and rural dirt
+    roads and unnamed rural streets are dropped (411 k → 292 k lines; 317 → 231 MB of memory).
+  - Water depth index: simpler outlines, no small ponds, cut into larger blocks
+    (234 k → 99 k polygons; 235 → 126 MB of memory).
+  - Building index: sheds and kiosks under 15 m² left out, outlines simplified (480 → 352 MB).
+  - Package: 486 → 439 MB.
 - **1.2.0**:
   - Jobs from RAIS 2025 by CEP and activity, placed on buildings by floor area and activity/
     building type; municipal totals still come from census flows.

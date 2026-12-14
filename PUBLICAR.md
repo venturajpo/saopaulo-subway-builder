@@ -19,8 +19,8 @@ formulário.
 ## 2. Criar a Release com o mapa
 
 1. No repositório, vá em **Releases → Draft a new release**.
-2. Em **Tag**, escreva `v1.2.0`. Ela tem que ser igual à `VERSION` do `config.py`.
-3. Em **Title**, escreva `São Paulo (Macrometrópole) 1.2.0`.
+2. Em **Tag**, escreva `v1.2.1`. Ela tem que ser igual à `VERSION` do `config.py`.
+3. Em **Title**, escreva `São Paulo (Macrometrópole) 1.2.1`.
 4. Na descrição, cole este texto:
 
    ```
@@ -32,7 +32,7 @@ formulário.
    ```
 5. Arraste para a área de anexos **dois arquivos**, que ficam em `output/`:
    - `manifest.json`: o registro recusa a Release sem ele;
-   - `SAO-sao-paulo-1.2.0.zip`, que tem 486 MB.
+   - `SAO-sao-paulo-1.2.1.zip`, que tem 439 MB.
 
    Espere o upload terminar antes de publicar.
 6. Clique em **Publish release**.
@@ -189,11 +189,14 @@ Vintages: residents 2022, commuting 2022 (municipal pairs 2010), jobs 2025 (RAIS
 
 Salve e comente `revalidate` na issue para o robô recalcular a nota.
 
+A 1.2.1 só deixou o mapa mais leve: dados, respostas e metodologia continuam os da 1.2.0.
+Basta publicar a Release `v1.2.1`; o registro pega a versão nova sozinho.
+
 ## Para lançar uma atualização
 
-1. Mude `VERSION` em `config.py`, por exemplo para `1.2.1`.
+1. Mude `VERSION` em `config.py`, por exemplo para `1.2.2`.
 2. Rode `.venv/bin/python run.py pacote`, ou as etapas que mudaram.
 3. Faça commit e push.
-4. Crie uma Release nova com a tag `v1.2.1` e anexe o zip novo e o `manifest.json`.
+4. Crie uma Release nova com a tag `v1.2.2` e anexe o zip novo e o `manifest.json`.
 
 O Railyard avisa quem já tem o mapa instalado.

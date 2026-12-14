@@ -32,7 +32,7 @@ CODE = _A["code"]       # código da cidade no jogo (2 a 4 letras maiúsculas)
 NAME = _A["name"]
 COUNTRY = "BR"
 CREATOR = "joao"
-VERSION = "1.2.0"
+VERSION = "1.2.1"
 REGISTRY_ID = "sao-paulo-macrometropole"  # Map ID no registro do Railyard
 GAME_VERSION_RANGE = ">=1.8.0"            # versões do Subway Builder em que o mapa foi testado
 DESCRIPTION = (
@@ -92,6 +92,11 @@ WATER_DEPTH_RAMP_M = 150.0      # maior = afunda mais devagar a partir da margem
 # (Os rios grandes, como Tietê e Pinheiros, já têm o contorno desenhado no OSM.)
 RIVER_DEFAULT_WIDTH_M = 15.0
 CANAL_DEFAULT_WIDTH_M = 10.0
+# ocean_depth_index.json (só para o jogo saber onde o túnel passa sob a água; o que
+# aparece na tela vem das tiles e não muda). O jogo guarda cada polígono na memória:
+DEPTH_INDEX_SIMPLIFY_M = 10.0   # tolerância do contorno de cada faixa de profundidade
+DEPTH_INDEX_MIN_M2 = 2000.0     # pedaços de faixa menores que isso (lagoas, poças) ficam fora
+DEPTH_INDEX_CHUNK = 2           # recorta as faixas em blocos de 2×2 células da grade (era 1×1)
 
 # --- Velocidades de carro (km/h, horário de pico em SP) -------------------------
 ROAD_SPEEDS_KMH = {
@@ -103,6 +108,13 @@ ROAD_SPEEDS_KMH = {
 # Ruas do roads.geojson: vértices que desviam menos que isso da linha são removidos.
 # O jogo guarda todas as ruas na memória; com 2 m o arquivo cai à metade sem mudar o desenho.
 ROAD_SIMPLIFY_M = 2.0
+# Trechos seguidos com o mesmo nome, classe e estrutura viram uma linha só (até esse
+# comprimento): menos objetos na memória do jogo, mesmo desenho.
+ROAD_MERGE_MAX_M = 1000.0
+# Ruas tiradas fora da área urbana (setores rurais do Censo 2022): estradas vicinais
+# (`unclassified`) e ruas residenciais sem nome. Ninguém traça metrô por elas.
+ROAD_DROP_RURAL = {"unclassified"}
+ROAD_DROP_RURAL_UNNAMED = {"residential"}
 PARKING_OVERHEAD_S = 180    # tempo fixo para estacionar/sair da garagem
 
 # --- Mapa (tiles) ---------------------------------------------------------------
@@ -110,6 +122,9 @@ TILE_MIN_ZOOM = 5
 TILE_MAX_ZOOM = 15
 BUILDING_MIN_ZOOM = 12
 DEFAULT_BUILDING_HEIGHT = 6.0
+# buildings_index.bin (colisão de vias com fundações; os prédios desenhados vêm das tiles):
+BUILDING_INDEX_MIN_M2 = 15.0     # edículas, guaritas e quiosques menores que isso ficam fora
+BUILDING_INDEX_SIMPLIFY_M = 1.0  # tolerância do contorno de cada prédio
 WORKERS = 6                  # processos em paralelo ao gerar tiles
 
 # --- Pastas ---------------------------------------------------------------------

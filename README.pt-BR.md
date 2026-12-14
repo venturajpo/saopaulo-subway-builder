@@ -47,6 +47,9 @@ Dá para rodar uma etapa de cada vez: `download`, `osm`, `costa`, `profundidade`
 
 - `AREA = "rmsp_jundiai"` gera um mapa menor, só com a Grande SP e Jundiaí.
 - `ROAD_SIMPLIFY_M`: quanto simplificar o desenho das ruas (padrão 2 m).
+- `ROAD_DROP_RURAL` / `ROAD_DROP_RURAL_UNNAMED`: ruas que ficam fora na zona rural.
+- `BUILDING_INDEX_MIN_M2` / `DEPTH_INDEX_*`: o que entra nos índices de colisão de prédios
+  e de água (não muda o desenho do mapa).
 - `TARGET_MEAN_COMMUTE_MIN`: tempo médio de carro casa→trabalho.
 - `AIRPORTS`: passageiros/ano de cada aeroporto.
 - `WATER_MAX_DEPTH_M` / `WATER_DEPTH_RAMP_M`: profundidade máxima da água e quão rápido
@@ -56,6 +59,14 @@ Dá para rodar uma etapa de cada vez: `download`, `osm`, `costa`, `profundidade`
 
 ## Versões
 
+- **1.2.1**: mapa mais leve para o jogo, sem mudar o que aparece na tela nem a demanda.
+  - Ruas: trechos seguidos da mesma rua viram uma linha só, e estradas vicinais e ruas sem
+    nome da zona rural saem (411 mil → 292 mil linhas; 317 → 231 MB de memória).
+  - Índice de profundidade da água: contorno mais simples, sem lagoas pequenas e recortado em
+    blocos maiores (234 mil → 99 mil polígonos; 235 → 126 MB de memória).
+  - Índice de prédios: sem edículas e guaritas abaixo de 15 m² e com contornos simplificados
+    (480 → 352 MB).
+  - Pacote: 486 → 439 MB.
 - **1.2.0**:
   - Empregos da RAIS 2025 por CEP e atividade, distribuídos nos prédios pela área construída e
     pelo tipo de atividade/prédio; o total de cada município continua vindo do Censo.

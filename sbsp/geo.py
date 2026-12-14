@@ -18,33 +18,79 @@ GEOJSON_ROADS = {"motorway", "motorway_link", "trunk", "trunk_link", "primary", 
 
 
 def _round(v):
-    return round(v, 6)
+    return round(v, 5)  # ~1 m, abaixo da tolerância de simplificação
+
+
+def rural_mask(lines):
+    """True para as linhas cujo ponto do meio cai num setor rural do Censo 2022 (situação 5 a 8)."""
+    from .common import read_gpkg
+    rows, g, _ = read_gpkg(C.RAW / "SP_setores_CD2022.gpkg", ["CD_SIT"], bbox=C.BBOX)
+    rural = np.array([str(r["CD_SIT"]).strip() in ("5", "6", "7", "8") for r in rows])
+    mid = shapely.line_interpolate_point(lines, 0.5, normalized=True)
+    pi, ti = shapely.STRtree(g[rural]).query(mid, predicate="within")
+    out = np.zeros(len(lines), bool)
+    out[pi] = True
+    return out
+
+
+def split_line(coords, max_m):
+    """Corta uma linha em pedaços de até `max_m` metros (as pontas se repetem, sem buracos)."""
+    k = math.cos(math.radians((C.BBOX[1] + C.BBOX[3]) / 2))
+    out, cur, run = [], [coords[0]], 0.0
+    for a, b in zip(coords[:-1], coords[1:]):
+        run += math.hypot((b[0] - a[0]) * k, b[1] - a[1]) * 111_000
+        cur.append(b)
+        if run >= max_m and len(cur) >= 2:
+            out.append(cur)
+            cur, run = [b], 0.0
+    if len(cur) >= 2:
+        out.append(cur)
+    return out
 
 
 def write_roads(osm):
     clip = box(*C.BBOX)
-    feats = []
-    for r in osm["roads"]:
-        if r["highway"] not in GEOJSON_ROADS:
+    roads = [r for r in osm["roads"] if r["highway"] in GEOJSON_ROADS]
+    # tira os vértices que desviam menos de ~2 m da linha (as pontas ficam,
+    # então os cruzamentos continuam ligados): metade dos pontos, menos memória
+    lines = shapely.simplify(np.array([shapely.LineString(r["coords"]) for r in roads]), C.ROAD_SIMPLIFY_M / 111_000)
+    rural = rural_mask(lines)
+    groups, n_in, n_drop = {}, 0, 0
+    for r, g, rur in zip(roads, lines, rural):
+        if rur and (r["highway"] in C.ROAD_DROP_RURAL or (r["highway"] in C.ROAD_DROP_RURAL_UNNAMED and not r["name"])):
+            n_drop += 1
             continue
-        # tira os vértices que desviam menos de ~2 m da linha (as pontas ficam,
-        # então os cruzamentos continuam ligados): metade dos pontos, menos memória
-        g = shapely.simplify(shapely.LineString(r["coords"]), C.ROAD_SIMPLIFY_M / 111_000)
         if not clip.contains(g):
             g = g.intersection(clip)
             if g.is_empty:
                 continue
-        props = {"roadClass": ROAD_CLASS.get(r["highway"], "minor"),
-                 "structure": "bridge" if r["bridge"] else "tunnel" if r["tunnel"] else "normal",
-                 "name": r["name"]}
+        n_in += 1
+        key = (ROAD_CLASS.get(r["highway"], "minor"),
+               "bridge" if r["bridge"] else "tunnel" if r["tunnel"] else "normal", r["name"])
         parts = [g] if g.geom_type == "LineString" else [p for p in getattr(g, "geoms", []) if p.geom_type == "LineString"]
-        for p in parts:
-            feats.append({"type": "Feature", "properties": props,
-                          "geometry": {"type": "LineString",
-                                       "coordinates": [[_round(x), _round(y)] for x, y in p.coords]}})
+        groups.setdefault(key, []).extend(parts)
+    # trechos que se encontram ponta com ponta, com o mesmo nome, classe e estrutura,
+    # viram uma linha só (cortada a cada ROAD_MERGE_MAX_M): o desenho é o mesmo e o jogo
+    # guarda bem menos objetos (cada trecho vira um objeto no índice de ruas)
+    feats = []
+    for (cls, structure, name), parts in groups.items():
+        merged = shapely.line_merge(shapely.MultiLineString(parts)) if len(parts) > 1 else parts[0]
+        props = {"roadClass": cls, "structure": structure, "name": name}
+        for line in shapely.get_parts(merged):
+            coords = []
+            for x, y in line.coords:
+                c = [_round(x), _round(y)]
+                if not coords or c != coords[-1]:
+                    coords.append(c)
+            if len(coords) < 2:
+                continue
+            for piece in split_line(coords, C.ROAD_MERGE_MAX_M):
+                feats.append({"type": "Feature", "properties": props,
+                              "geometry": {"type": "LineString", "coordinates": piece}})
     with open(C.OUT / "roads.geojson", "w") as f:
         json.dump({"type": "FeatureCollection", "features": feats}, f, separators=(",", ":"))
-    log(f"roads.geojson: {len(feats)} trechos de rua")
+    log(f"roads.geojson: {n_in} trechos do OSM viraram {len(feats)} linhas; "
+        f"{n_drop} estradas vicinais e ruas rurais sem nome ficaram fora")
 
 
 def write_runways(osm):
@@ -101,6 +147,20 @@ def foundation_depths(under):
     """Profundidade da fundação (m). Igual às cidades oficiais: 1 m para quase todos os
     prédios, mais fundo só onde o OSM informa subsolos (building:levels:underground)."""
     return np.clip(np.maximum(1.0, np.round(under * 3.5)), 1, 60)
+
+
+def index_buildings(polys, depths):
+    """Prédios que entram no buildings_index.bin. O índice só serve para a colisão das vias
+    com as fundações (os prédios desenhados vêm das tiles), então os muito pequenos ficam
+    fora e os contornos são simplificados (~1 m). Os prédios com subsolo entram sempre."""
+    m2 = (111320 * math.cos(math.radians((C.BBOX[1] + C.BBOX[3]) / 2))) * 110574
+    keep = (shapely.area(polys) * m2 >= C.BUILDING_INDEX_MIN_M2) | (depths > 1)
+    simple = shapely.simplify(polys[keep], C.BUILDING_INDEX_SIMPLIFY_M / 111_000)
+    bad = ~shapely.is_valid(simple) | shapely.is_empty(simple) | (shapely.get_type_id(simple) != 3)
+    simple[bad] = polys[keep][bad]
+    log(f"índice de prédios: {keep.sum():,} de {len(polys):,} prédios (fora os menores que "
+        f"{C.BUILDING_INDEX_MIN_M2:.0f} m²), {shapely.get_num_coordinates(simple).sum() / shapely.get_num_coordinates(polys).sum():.0%} dos vértices")
+    return simple, depths[keep]
 
 
 def write_buildings_index(polys, depths, path):
@@ -205,7 +265,7 @@ def run():
     write_roads(osm)
     write_runways(osm)
     ids, heights, under, polys = load_buildings()
-    depths = foundation_depths(under)
+    polys, depths = index_buildings(polys, foundation_depths(under))
     write_buildings_index(polys, depths, C.OUT / "buildings_index.bin")
     check_buildings_index(C.OUT / "buildings_index.bin")
     log("buildings_index.bin conferido")
