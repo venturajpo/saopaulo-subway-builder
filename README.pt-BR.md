@@ -15,6 +15,7 @@ importa. O resultado é um `.zip` em `output/`.
 | Quem vai de onde para onde | Em duas etapas. De cada área de ponderação para cada município: viajantes e fração que fica no próprio município do Censo 2022 (por área), e a matriz da amostra do Censo 2010 (onde mora × onde trabalha) para dividir quem sai. Dentro de cada bloco: modelo gravitacional com tempo de carro real na malha do OSM (velocidades de pico de SP), calibrado para 35 min de média Na Grande São Paulo (RMSP), a **Pesquisa Origem e Destino 2023 do Metrô** (28 mil trabalhadores entrevistados com a coordenada de casa e do trabalho, 7,6 milhões de pessoas na expansão) corrige as duas etapas: decide como quem sai do município se divide entre os outros municípios da RMSP e, onde a pesquisa mostra mais ou menos viagens casa → trabalho entre duas regiões do que o gravitacional, o modelo segue a pesquisa |
 | Universidades | Censo da Educação Superior 2025 (INEP): matrículas presenciais de graduação de cada campus, localizado pelo CEP e número via CNEFE. 0,6 viagem por aluno por dia |
 | Escolas técnicas | Censo Escolar 2025 (INEP): matrículas presenciais de educação profissional (ETEC, IF, SENAI, SENAC e outras). O INEP não publica mais o endereço: a escola é achada pelo nome entre os endereços de ensino do CNEFE do distrito, ou fica no centro do distrito. 0,6 viagem por aluno por dia |
+| Hospitais | CNES (Cadastro Nacional de Estabelecimentos de Saúde, Ministério da Saúde, outubro de 2026): hospitais gerais e especializados, unidades mistas e hospitais-dia com seus leitos existentes, na coordenada do CNES (ou pelo CEP e número quando a coordenada cai fora do município do hospital). 3 chegadas por leito por dia (ambulatório, pronto-socorro, visitas e acompanhantes; os funcionários já estão nos empregos) |
 | Aeroportos | GRU, CGH, Viracopos e Campo de Marte: um ponto em cada terminal do OSM. A demanda é proporcional aos passageiros/ano, na mesma escala das cidades oficiais |
 | Mapa, ruas, prédios, pistas | OpenStreetMap (Geofabrik, região Sudeste) |
 | Mar | Montado a partir da linha de costa do OSM (`natural=coastline`), que no OSM não é um polígono |
@@ -59,6 +60,9 @@ Dá para rodar uma etapa de cada vez: `download`, `osm`, `costa`, `profundidade`
 
 ## Versões
 
+- **1.3.2**: Hospitais como demanda especial: 567 hospitais do CNES com seus leitos (88 mil), 3
+  chegadas por leito por dia, vindas principalmente de perto; 250 mil viagens/dia. Os maiores são
+  o Hospital das Clínicas, a Santa Casa, o Hospital BP, o Hospital São Paulo e o HC da Unicamp.
 - **1.3.1**: Pesquisa Origem e Destino 2023 do Metrô na Grande São Paulo. Os pares de municípios
   de quem mora na RMSP vêm da pesquisa (ex.: 88% de quem sai de Guarulhos vai para a capital;
   92% em 2010), e as viagens casa → trabalho entre regiões seguem a pesquisa: viagens por
@@ -112,7 +116,7 @@ Dá para rodar uma etapa de cada vez: `download`, `osm`, `costa`, `profundidade`
 - **1.0.1**: o mar agora aparece (Baixada Santista e Litoral Norte).
 - **1.0.0**: primeira versão.
 
-## Resultado da versão 1.3.1
+## Resultado da versão 1.3.2
 
 - 29,3 milhões de moradores (Censo 2022); a capital tem 11.451.999, igual ao IBGE.
 - 11,2 milhões de viagens diárias ao trabalho (38% dos moradores). Na capital são 4,25 milhões,
@@ -122,8 +126,9 @@ Dá para rodar uma etapa de cada vez: `download`, `osm`, `costa`, `profundidade`
   capital) e os do Censo 2010 no resto do mapa.
 - 11,1 milhões de empregos, 94% deles com base em estabelecimentos da RAIS (11,9 milhões de
   vínculos formais em 85 mil CEPs).
-- 658 mil viagens de alunos para 359 endereços de universidades e 470 escolas técnicas.
-- 59.379 pops de 200 pessoas, 15.116 pontos. Tempo médio de carro 32 min, distância média 14 km.
+- 658 mil viagens de alunos para 359 endereços de universidades e 470 escolas técnicas; 250 mil
+  viagens para 567 hospitais (88 mil leitos).
+- 60.820 pops de 200 pessoas, 15.598 pontos. Tempo médio de carro 32 min, distância média 14 km.
 - 2,38 milhões de prédios e 292 mil linhas de rua com 1,5 milhão de pontos.
 - Maiores polos de emprego: Faria Lima/Itaim, Paulista, Vila Olímpia, Berrini, Centro
   (Sé/República) e os aeroportos de Congonhas e GRU.
@@ -149,5 +154,7 @@ Dá para rodar uma etapa de cada vez: `download`, `osm`, `costa`, `profundidade`
 - A amostra da pesquisa de 2023 é esparsa por par de zonas, então ela é suavizada em ~2,5 km:
   corrige o modelo na escala de distritos, não de quadras.
 - Cerca de 40% das escolas técnicas não foram achadas pelo nome e ficam no centro do distrito.
+- As viagens por leito de hospital são uma taxa genérica, não medida em cada hospital; hospitais e
+  clínicas sem leito (AMEs, UBSs, ambulatórios) ficam de fora.
 - Altura de prédios só existe onde o OSM tem `height` ou `building:levels`. Nos
   outros prédios a altura padrão é 6 m.

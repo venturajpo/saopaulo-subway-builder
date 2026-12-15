@@ -259,5 +259,11 @@ def load():
         for it in items:
             trips = it["students"] * share
             if trips >= C.SPECIAL_MIN_TRIPS:
-                pts.append({**it, "trips": trips, "kind": kind})
+                pts.append({**it, "trips": trips, "kind": kind, "decay": C.STUDENT_DECAY_MIN})
+    from . import hospitals
+    if hospitals.path().exists():
+        for it in hospitals.load():
+            trips = it["beds"] * C.HOSPITAL_TRIPS_PER_BED
+            if trips >= C.SPECIAL_MIN_TRIPS:
+                pts.append({**it, "trips": trips, "kind": "hospital", "decay": C.HOSPITAL_DECAY_MIN})
     return pts

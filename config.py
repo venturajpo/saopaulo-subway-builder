@@ -32,14 +32,14 @@ CODE = _A["code"]       # código da cidade no jogo (2 a 4 letras maiúsculas)
 NAME = _A["name"]
 COUNTRY = "BR"
 CREATOR = "joao"
-VERSION = "1.3.1"
+VERSION = "1.3.2"
 REGISTRY_ID = "sao-paulo-macrometropole"  # Map ID no registro do Railyard
 GAME_VERSION_RANGE = ">=1.8.0"            # versões do Subway Builder em que o mapa foi testado
 DESCRIPTION = (
     _A["desc"] + " Trabalhadores por setor censitário do Censo 2022 (IBGE); empregos formais "
     "da RAIS por CEP e atividade, nos endereços do CNEFE 2022 e prédios do OSM, com o uso do "
     "solo das prefeituras de São Paulo (IPTU por quadra) e Santo André; viagens entre "
-    "municípios do Censo e, na Grande SP, da Pesquisa Origem e Destino 2023 do Metrô; universidades e escolas técnicas do INEP; ruas, "
+    "municípios do Censo e, na Grande SP, da Pesquisa Origem e Destino 2023 do Metrô; universidades e escolas técnicas do INEP; hospitais do CNES; ruas, "
     "prédios e aeroportos do OpenStreetMap. Dados do mapa © colaboradores do OpenStreetMap (ODbL)."
 )
 
@@ -163,6 +163,14 @@ UNIVERSITY_DAILY_SHARE = 0.6
 TECH_SCHOOL_DAILY_SHARE = 0.6
 SPECIAL_MIN_TRIPS = 100         # lugares menores que isso ficam de fora
 STUDENT_DECAY_MIN = 30          # alunos vêm de mais perto que passageiros de aeroporto
+
+# --- Demanda especial: hospitais (CNES, Ministério da Saúde) ------------------------------
+CNES_FILE = "BASE_DE_DADOS_CNES_202610.ZIP"
+CNES_URL = "ftp://ftp.datasus.gov.br/cnes/" + CNES_FILE
+# chegadas por leito por dia de pacientes de ambulatório e pronto-socorro, visitas e
+# acompanhantes (o ITE conta ~5 chegadas de veículos por leito, metade delas de funcionários)
+HOSPITAL_TRIPS_PER_BED = 3.0
+HOSPITAL_DECAY_MIN = 30         # quem vai ao hospital vem de perto, como os alunos
 
 # --- Empregos formais por CEP: RAIS (Ministério do Trabalho) ---------------------------
 RAIS_ESTAB_FILE = "RAIS_ESTAB_PUB_2025.7z"

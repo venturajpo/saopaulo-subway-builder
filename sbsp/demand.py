@@ -880,7 +880,11 @@ def run():
     is_spec = np.arange(len(P_id)) >= n_regular + len(airports)
     spec_arr = np.concatenate([np.zeros(n_regular + len(airports)), [sp["trips"] for sp in spec]])
     air_jobs_arr = np.concatenate([air_jobs_arr, np.zeros(len(spec))])
-    log(f"demanda especial: {len(spec)} escolas técnicas e universidades, {spec_arr.sum():,.0f} viagens de alunos/dia")
+    by_kind = defaultdict(lambda: [0, 0.0])
+    for sp in spec:
+        by_kind[sp["kind"]][0] += 1
+        by_kind[sp["kind"]][1] += sp["trips"]
+    log("demanda especial: " + "; ".join(f"{n} {k} ({t:,.0f} viagens/dia)" for k, (n, t) in by_kind.items()))
     # escala: moradores → viajantes; peso de emprego → empregos
     P_res = P_res / P_res.sum() * N
     P_job = np.where(is_air, air_jobs_arr, np.where(is_spec, spec_arr, P_job / P_job.sum() * (N - air_jobs)))
@@ -896,7 +900,9 @@ def run():
     P_zone = np.array([zones[k] for k in zkey])
     for i in np.nonzero(is_air | is_spec)[0]:  # cada terminal/escola vira sua própria zona
         P_zone[i] = len(zones); zones[("own", i)] = len(zones)
-    nz = len(zones)
+    # zonas que ficaram só com terminais/escolas/hospitais (que ganharam zona própria) somem
+    _, P_zone = np.unique(P_zone, return_inverse=True)
+    nz = int(P_zone.max()) + 1
     Z_res = np.bincount(P_zone, weights=P_res, minlength=nz)
     Z_job = np.bincount(P_zone, weights=P_job, minlength=nz)
     wsum = np.bincount(P_zone, weights=P_res + P_job + 1e-9, minlength=nz)
@@ -973,10 +979,12 @@ def run():
     D = D * adj[zm]
     M = zone_flows(O, D, T, za, zm, Q, beta, prior, home, mun_list, od=od, zxy=zxy)
     F += M
-    # alunos: saem de onde as pessoas moram, com decaimento pelo tempo de carro; são
-    # viagens a mais, não tiram trabalhadores de lugar nenhum
+    # alunos e hospitais: saem de onde as pessoas moram, com decaimento pelo tempo de carro;
+    # são viagens a mais, não tiram trabalhadores de lugar nenhum
+    first_spec = n_regular + len(airports)
+    spec_decay = {P_zone[first_spec + k]: sp.get("decay", C.STUDENT_DECAY_MIN) for k, sp in enumerate(spec)}
     for z in spec_z:
-        w = Z_res * np.exp(-T[:, z] / (C.STUDENT_DECAY_MIN * 60))
+        w = Z_res * np.exp(-T[:, z] / (spec_decay.get(z, C.STUDENT_DECAY_MIN) * 60))
         F[:, z] += Z_job[z] * w / w.sum()
 
     # ---- pops de POP_SIZE pessoas

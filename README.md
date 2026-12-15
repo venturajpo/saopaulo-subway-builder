@@ -21,6 +21,7 @@ install "São Paulo (Macrometrópole)" directly from the Railyard map browser.
 | Airports | GRU, CGH, Viracopos (VCP) and Campo de Marte: one demand point per passenger terminal, scaled by annual passengers like the official cities |
 | Universities | INEP Higher Education Census 2025: in-person undergraduate enrolments of every campus, located by its address (CEP and number) through CNEFE. 0.6 trips/day per student |
 | Technical schools | INEP School Census 2025: in-person vocational enrolments (ETEC, IF, SENAI, SENAC and others). INEP no longer publishes school addresses, so each school is found by name among the CNEFE education addresses of its district, or placed at the district centre. 0.6 trips/day per student |
+| Hospitals | CNES (Ministry of Health national register of health facilities, October 2026): general and specialised hospitals, mixed units and day hospitals with their existing beds, at the CNES coordinates (or by CEP and number when the coordinates fall outside the hospital's municipality). 3 arrivals per bed per day (outpatients, emergency, visitors and companions; staff are already in the jobs) |
 | Streets, buildings, runways, parks | OpenStreetMap (Geofabrik, Southeast Brazil extract) |
 | Sea | Built from the OSM coastline (`natural=coastline`) |
 | Water depth | **Estimated** from the distance to the shore: shallow at the edge, deepening gradually to 15 m (sea, rivers, reservoirs and small lakes). Not real bathymetry |
@@ -37,8 +38,9 @@ Buried or culverted streams (`tunnel=*`, negative `layer`, `covered=yes`) are le
   to São Paulo) and the 2010 Census pairs elsewhere.
 - 11.1 million jobs, 94% of them backed by RAIS establishments (11.9 million formal links in 85
   thousand CEPs).
-- 658 thousand student trips to 359 university addresses and 470 technical schools.
-- 59,379 pops of 200 people, 15,116 demand points. Mean car trip 32 min, mean distance 14 km.
+- 658 thousand student trips to 359 university addresses and 470 technical schools; 250 thousand
+  trips to 567 hospitals (88 thousand beds).
+- 60,820 pops of 200 people, 15,598 demand points. Mean car trip 32 min, mean distance 14 km.
 - 2.38 million buildings and 292 thousand road lines (1.5 million vertices).
 - Biggest job centres: Faria Lima/Itaim, Avenida Paulista, Vila Olímpia, Berrini, Centro
   (Sé/República), Congonhas and GRU airports.
@@ -63,6 +65,8 @@ Buried or culverted streams (`tunnel=*`, negative `layer`, `covered=yes`) are le
 - The 2023 survey sample is sparse per pair of zones, so it is smoothed over ~2.5 km; it
   corrects the model at the scale of districts, not of single blocks.
 - About 40% of technical schools could not be matched by name and sit at their district centre.
+- Hospital trips per bed are a generic rate, not measured per hospital; hospitals and clinics
+  without beds (outpatient centres such as AMEs and UBSs) are left out.
 - Building heights exist only where OSM has `height` or `building:levels`; other
   buildings default to 6 m.
 - Water depth is synthetic (see above).
@@ -92,6 +96,9 @@ goes into the building and water collision indexes.
 
 ## Changelog
 
+- **1.3.2**: Hospitals as special demand: 567 hospitals from the CNES with their beds (88 thousand),
+  3 daily arrivals per bed, coming mostly from nearby; 250 thousand trips/day. The biggest are
+  Hospital das Clínicas, Santa Casa, Hospital BP, Hospital São Paulo and the Unicamp hospital.
 - **1.3.1**: Metrô 2023 Origin–Destination Survey in Greater São Paulo. Municipal pairs for RMSP
   residents come from the survey (e.g. 88% of those leaving Guarulhos go to São Paulo, 92% in
   2010), and home→work trips between areas follow the survey: trips by distance in the RMSP

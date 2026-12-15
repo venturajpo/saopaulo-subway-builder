@@ -24,6 +24,7 @@ def run():
     landuse.download()  # uso do solo das prefeituras que publicam em WFS
     from . import odmetro
     odmetro.download()  # Pesquisa OD 2023 do Metrô
+    download(C.CNES_URL, C.RAW / "cnes" / C.CNES_FILE, "CNES, estabelecimentos de saúde (DATASUS)")
     amostra = C.RAW / "censo2022amostra"
     download(C.AREAS_COMPOSICAO_URL, amostra / "composicao_areas.xlsx", "setores de cada área de ponderação")
     download(C.AREAS_TABELAS_URL, amostra / "tabelas_xlsx.zip", "tabelas por área de ponderação (Censo 2022)")
