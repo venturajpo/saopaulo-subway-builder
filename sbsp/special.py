@@ -266,4 +266,8 @@ def load():
             trips = it["beds"] * C.HOSPITAL_TRIPS_PER_BED
             if trips >= C.SPECIAL_MIN_TRIPS:
                 pts.append({**it, "trips": trips, "kind": "hospital", "decay": C.HOSPITAL_DECAY_MIN})
+    for code, name, lon, lat, boardings, _src in C.BUS_TERMINALS:
+        if inside(lon, lat):
+            pts.append({"id": f"BUS_{code}", "name": name, "lon": lon, "lat": lat, "kind": "rodoviária",
+                        "trips": boardings * C.BUS_TERMINAL_RESIDENT_SHARE, "decay": C.BUS_TERMINAL_DECAY_MIN})
     return pts

@@ -32,14 +32,14 @@ CODE = _A["code"]       # código da cidade no jogo (2 a 4 letras maiúsculas)
 NAME = _A["name"]
 COUNTRY = "BR"
 CREATOR = "joao"
-VERSION = "1.3.2"
+VERSION = "1.3.3"
 REGISTRY_ID = "sao-paulo-macrometropole"  # Map ID no registro do Railyard
 GAME_VERSION_RANGE = ">=1.8.0"            # versões do Subway Builder em que o mapa foi testado
 DESCRIPTION = (
     _A["desc"] + " Trabalhadores por setor censitário do Censo 2022 (IBGE); empregos formais "
     "da RAIS por CEP e atividade, nos endereços do CNEFE 2022 e prédios do OSM, com o uso do "
     "solo das prefeituras de São Paulo (IPTU por quadra) e Santo André; viagens entre "
-    "municípios do Censo e, na Grande SP, da Pesquisa Origem e Destino 2023 do Metrô; universidades e escolas técnicas do INEP; hospitais do CNES; ruas, "
+    "municípios do Censo e, na Grande SP, da Pesquisa Origem e Destino 2023 do Metrô; universidades e escolas técnicas do INEP; hospitais do CNES; rodoviárias; ruas, "
     "prédios e aeroportos do OpenStreetMap. Dados do mapa © colaboradores do OpenStreetMap (ODbL)."
 )
 
@@ -171,6 +171,28 @@ CNES_URL = "ftp://ftp.datasus.gov.br/cnes/" + CNES_FILE
 # acompanhantes (o ITE conta ~5 chegadas de veículos por leito, metade delas de funcionários)
 HOSPITAL_TRIPS_PER_BED = 3.0
 HOSPITAL_DECAY_MIN = 30         # quem vai ao hospital vem de perto, como os alunos
+
+# --- Demanda especial: rodoviárias --------------------------------------------------------
+# Embarques por dia em cada terminal. Não há estatística oficial atual publicada (a Socicam
+# e a ARTESP não divulgam por terminal); os números abaixo são os mais recentes encontrados.
+# Ficam de fora os terminais sem número publicado (Santos, São José dos Campos, Jundiaí…).
+# (id, nome, lon, lat, embarques/dia, fonte) — posições do OpenStreetMap
+BUS_TERMINALS = [
+    ("TIE", "Terminal Rodoviário Tietê", -46.6245, -23.5163, 30100,
+     "11 milhões de embarques/ano (São Paulo para Curiosos, 2014, via Wikipédia)"),
+    ("BFU", "Terminal Rodoviário Barra Funda", -46.6674, -23.5249, 19400,
+     "7,09 milhões de embarques em 2003 (Wikipédia, Terminal Intermodal Palmeiras-Barra Funda)"),
+    ("JAB", "Terminal Rodoviário Jabaquara", -46.6420, -23.6460, 7500,
+     "cerca de 15 mil usuários/dia, metade embarques (site do terminal)"),
+    ("CPS", "Terminal Rodoviário de Campinas - Ramos de Azevedo", -47.0725, -22.9058, 10000,
+     "11 milhões de passageiros nos 3 primeiros anos, 2008–2011 (Prefeitura de Campinas, via Wikipédia)"),
+    ("SOR", "Terminal Rodoviário Sorocaba", -47.4567, -23.5067, 2300,
+     "cerca de 2.300 passageiros/dia (imprensa local, 2025)"),
+]
+# metade de quem embarca mora no mapa e sai de casa (a outra metade é visitante voltando);
+# cada um vira uma ida e volta diária casa ↔ terminal, como nos aeroportos
+BUS_TERMINAL_RESIDENT_SHARE = 0.5
+BUS_TERMINAL_DECAY_MIN = 45     # a rodoviária atrai gente da cidade toda (mais longe que o hospital)
 
 # --- Empregos formais por CEP: RAIS (Ministério do Trabalho) ---------------------------
 RAIS_ESTAB_FILE = "RAIS_ESTAB_PUB_2025.7z"

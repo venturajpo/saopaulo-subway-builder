@@ -16,6 +16,7 @@ importa. O resultado é um `.zip` em `output/`.
 | Universidades | Censo da Educação Superior 2025 (INEP): matrículas presenciais de graduação de cada campus, localizado pelo CEP e número via CNEFE. 0,6 viagem por aluno por dia |
 | Escolas técnicas | Censo Escolar 2025 (INEP): matrículas presenciais de educação profissional (ETEC, IF, SENAI, SENAC e outras). O INEP não publica mais o endereço: a escola é achada pelo nome entre os endereços de ensino do CNEFE do distrito, ou fica no centro do distrito. 0,6 viagem por aluno por dia |
 | Hospitais | CNES (Cadastro Nacional de Estabelecimentos de Saúde, Ministério da Saúde, outubro de 2026): hospitais gerais e especializados, unidades mistas e hospitais-dia com seus leitos existentes, na coordenada do CNES (ou pelo CEP e número quando a coordenada cai fora do município do hospital). 3 chegadas por leito por dia (ambulatório, pronto-socorro, visitas e acompanhantes; os funcionários já estão nos empregos) |
+| Rodoviárias | Tietê, Barra Funda, Jabaquara, Campinas e Sorocaba, na posição do OpenStreetMap, com os números de embarques publicados mais recentes (não há estatística oficial por terminal; cada número e fonte está em `BUS_TERMINALS` no `config.py`). Metade dos embarques é de moradores saindo de casa (o resto são visitantes voltando), como ida e volta diária casa ↔ terminal, vindos da cidade toda. Terminais sem número publicado (Santos, São José dos Campos, Jundiaí…) ficam de fora |
 | Aeroportos | GRU, CGH, Viracopos e Campo de Marte: um ponto em cada terminal do OSM. A demanda é proporcional aos passageiros/ano, na mesma escala das cidades oficiais |
 | Mapa, ruas, prédios, pistas | OpenStreetMap (Geofabrik, região Sudeste) |
 | Mar | Montado a partir da linha de costa do OSM (`natural=coastline`), que no OSM não é um polígono |
@@ -60,6 +61,10 @@ Dá para rodar uma etapa de cada vez: `download`, `osm`, `costa`, `profundidade`
 
 ## Versões
 
+- **1.3.3**: Rodoviárias como demanda especial: Tietê, Barra Funda, Jabaquara, Campinas e Sorocaba,
+  com os números de embarques publicados mais recentes; 35 mil viagens/dia saindo das casas da
+  cidade toda (metade dos embarques, como ida e volta diária). Nenhum morador inventado: só
+  viagens das casas do Censo até os terminais.
 - **1.3.2**: Hospitais como demanda especial: 567 hospitais do CNES com seus leitos (88 mil), 3
   chegadas por leito por dia, vindas principalmente de perto; 250 mil viagens/dia. Os maiores são
   o Hospital das Clínicas, a Santa Casa, o Hospital BP, o Hospital São Paulo e o HC da Unicamp.
@@ -116,7 +121,7 @@ Dá para rodar uma etapa de cada vez: `download`, `osm`, `costa`, `profundidade`
 - **1.0.1**: o mar agora aparece (Baixada Santista e Litoral Norte).
 - **1.0.0**: primeira versão.
 
-## Resultado da versão 1.3.2
+## Resultado da versão 1.3.3
 
 - 29,3 milhões de moradores (Censo 2022); a capital tem 11.451.999, igual ao IBGE.
 - 11,2 milhões de viagens diárias ao trabalho (38% dos moradores). Na capital são 4,25 milhões,
@@ -127,8 +132,8 @@ Dá para rodar uma etapa de cada vez: `download`, `osm`, `costa`, `profundidade`
 - 11,1 milhões de empregos, 94% deles com base em estabelecimentos da RAIS (11,9 milhões de
   vínculos formais em 85 mil CEPs).
 - 658 mil viagens de alunos para 359 endereços de universidades e 470 escolas técnicas; 250 mil
-  viagens para 567 hospitais (88 mil leitos).
-- 60.820 pops de 200 pessoas, 15.598 pontos. Tempo médio de carro 32 min, distância média 14 km.
+  viagens para 567 hospitais (88 mil leitos); 35 mil viagens para 5 rodoviárias.
+- 60.922 pops de 200 pessoas, 15.680 pontos. Tempo médio de carro 32 min, distância média 14 km.
 - 2,38 milhões de prédios e 292 mil linhas de rua com 1,5 milhão de pontos.
 - Maiores polos de emprego: Faria Lima/Itaim, Paulista, Vila Olímpia, Berrini, Centro
   (Sé/República) e os aeroportos de Congonhas e GRU.
@@ -156,5 +161,7 @@ Dá para rodar uma etapa de cada vez: `download`, `osm`, `costa`, `profundidade`
 - Cerca de 40% das escolas técnicas não foram achadas pelo nome e ficam no centro do distrito.
 - As viagens por leito de hospital são uma taxa genérica, não medida em cada hospital; hospitais e
   clínicas sem leito (AMEs, UBSs, ambulatórios) ficam de fora.
+- O movimento das rodoviárias vem de números publicados antigos ou sem data (2003–2025), não de
+  estatística oficial atual; quem chega de fora do mapa não é modelado.
 - Altura de prédios só existe onde o OSM tem `height` ou `building:levels`. Nos
   outros prédios a altura padrão é 6 m.

@@ -19,8 +19,8 @@ formulário.
 ## 2. Criar a Release com o mapa
 
 1. No repositório, vá em **Releases → Draft a new release**.
-2. Em **Tag**, escreva `v1.3.2`. Ela tem que ser igual à `VERSION` do `config.py`.
-3. Em **Title**, escreva `São Paulo (Macrometrópole) 1.3.2`.
+2. Em **Tag**, escreva `v1.3.3`. Ela tem que ser igual à `VERSION` do `config.py`.
+3. Em **Title**, escreva `São Paulo (Macrometrópole) 1.3.3`.
 4. Na descrição, cole este texto:
 
    ```
@@ -32,7 +32,7 @@ formulário.
    ```
 5. Arraste para a área de anexos **dois arquivos**, que ficam em `output/`:
    - `manifest.json`: o registro recusa a Release sem ele;
-   - `SAO-sao-paulo-1.3.2.zip`, que tem 439 MB.
+   - `SAO-sao-paulo-1.3.3.zip`, que tem 439 MB.
 
    Espere o upload terminar antes de publicar.
 6. Clique em **Publish release**.
@@ -122,9 +122,9 @@ Marque as duas caixas dos termos e clique em **Create**.
 - Um mantenedor confere as respostas e aprova o mapa. Como já existe um mapa do
   Rio, o Brasil tem um "piso de qualidade", e o mantenedor pode pedir ajustes.
 
-## 6. Atualizar o registro e o questionário (versão 1.3.2)
+## 6. Atualizar o registro e o questionário (versão 1.3.3)
 
-A 1.2.0 mudou empregos, viajantes e viagens, a 1.3.0 mudou a distribuição dos empregos, a 1.3.1 trouxe a Pesquisa OD 2023 do Metrô e a 1.3.2 os hospitais. Depois de publicar a Release `v1.3.2`:
+A 1.2.0 mudou empregos, viajantes e viagens, a 1.3.0 mudou a distribuição dos empregos, a 1.3.1 trouxe a Pesquisa OD 2023 do Metrô, a 1.3.2 os hospitais e a 1.3.3 as rodoviárias. Depois de publicar a Release `v1.3.3`:
 
 **Issue de publicação** (https://github.com/Subway-Builder-Modded/registry/issues/16499):
 clique em **…** → **Edit**, marque também **schools**, **universities** e **hospitals** em *Special
@@ -175,7 +175,7 @@ https://download.geofabrik.de/south-america/brazil/sudeste-latest.osm.pbf
 ```
 UPDATE FOR VERSION 1.3.1 — Metrô 2023 Origin–Destination Survey in Greater São Paulo; municipal land use for jobs (1.3.0).
 
-Pipeline: open-source Python generator (https://github.com/venturajpo/saopaulo-subway-builder, release v1.3.2). Map area: São Paulo Macrometropolis bbox (-47.62,-24.06,-45.75,-22.70), 29.3 M residents in 123 municipalities.
+Pipeline: open-source Python generator (https://github.com/venturajpo/saopaulo-subway-builder, release v1.3.3). Map area: São Paulo Macrometropolis bbox (-47.62,-24.06,-45.75,-22.70), 29.3 M residents in 123 municipalities.
 
 RESIDENTS (commuters) — Magnitude: 2022 Census sample results by weighting area (área de ponderação), table 10.1 published by IBGE in 2026: employed persons aged 10+ who work away from home ("Município de residência - fora do domicílio" + "Outro município"), for each of the 1,235 weighting areas covering the map (332 in the city of São Paulo; e.g. the city sums to 4.25 M, matching the municipal table 10329). Fine-scale shape: measured population aged 15–59 of every census tract (2022 Census "Agregados por setores — demografia", V01034–V01039); each tract gets its weighting area's commuters × its share of the area's 15–59 population (area totals include tracts outside the map). Tracts with suppressed age cells (0.7% of the population) use the municipal 15–59 share. Result: 11.2 M commuters, 38% of residents. Tracts are merged into a 600 m grid of demand points (rendering density only). So: measured employed residents at weighting-area grain, spread to tracts by measured working-age counts — not measured employed residents per tract.
 
@@ -187,7 +187,7 @@ FLOWS — Two stages, no origin-destination survey.
 Workers commuting to municipalities outside the map are redistributed inside it.
 (3) ORIGIN–DESTINATION SURVEY (1.3.1), Greater São Paulo (39 municipalities, ~70% of the map's residents): Metrô-SP Pesquisa Origem e Destino 2023 microdata, 28,128 surveyed workers who leave home to work (excluding work at home, no fixed workplace and full home office), with dwelling and workplace coordinates and person expansion factors (7.6 M people). a) Municipal pairs: for RMSP origins, the split of out-commuters among destination municipalities blends the survey with the 2010 census matrix by sample size (39 origins; e.g. Guarulhos → São Paulo 88%, 92% in 2010). b) Zone pairs: survey and model home→work matrices are smoothed with the same 2.5 km Gaussian kernel (the sample is sparse per zone pair); the model's pair propensity is multiplied by the survey/model ratio (3 iterations, clipped to 0.1–10) and re-balanced to the same census constraints (commuters and jobs per zone, weighting-area × municipality block totals). Validation in the RMSP: trips by straight-line distance 0–5/5–10/10–20/20+ km were 21/23/32/24% in the gravity model, now 39/25/23/13% (survey 43/23/23/11%); correlation of 10 km cell-to-cell flows with the survey 0.82 → 0.97; mean car commute 35 → 30 min. Other regions: no origin–destination survey with public microdata (the state STM/Seade survey started in the Jundiaí region in 2026 with no results yet; Campinas 2011 and Baixada Santista 2012 databases are not published; EMTU and CPTM publish no OD matrices), so they keep the 2010 census pairs + gravity model.
 
-SPECIAL DEMAND (unscored) — Airports GRU, CGH, VCP and Campo de Marte by annual passengers. Universities: INEP Higher Education Census 2025, in-person undergraduate enrolments per campus, located by CEP and number through CNEFE. Technical schools (ETEC, IF, SENAI, SENAC…): INEP School Census 2025, in-person vocational enrolments per school, matched by name to CNEFE education addresses in their district (60%) or placed at the district centre. 0.6 trips per student per day; 658 k student trips. Hospitals (1.3.2): CNES October 2026 (Ministry of Health), hospital unit types 05/07/15/62 with existing beds, at CNES coordinates (CEP and number via CNEFE when the coordinates fall outside the facility's municipality); 567 hospitals, 88 k beds, 3 arrivals per bed per day (outpatients, emergency, visitors; staff are in the jobs), 250 k trips with a 30-minute decay from residents.
+SPECIAL DEMAND (unscored) — Airports GRU, CGH, VCP and Campo de Marte by annual passengers. Universities: INEP Higher Education Census 2025, in-person undergraduate enrolments per campus, located by CEP and number through CNEFE. Technical schools (ETEC, IF, SENAI, SENAC…): INEP School Census 2025, in-person vocational enrolments per school, matched by name to CNEFE education addresses in their district (60%) or placed at the district centre. 0.6 trips per student per day; 658 k student trips. Hospitals (1.3.2): CNES October 2026 (Ministry of Health), hospital unit types 05/07/15/62 with existing beds, at CNES coordinates (CEP and number via CNEFE when the coordinates fall outside the facility's municipality); 567 hospitals, 88 k beds, 3 arrivals per bed per day (outpatients, emergency, visitors; staff are in the jobs), 250 k trips with a 30-minute decay from residents. Bus terminals (1.3.3): Tietê, Barra Funda, Jabaquara, Campinas and Sorocaba at their OSM positions, with the most recent published boarding figures (no official per-terminal statistics exist; figures 2003–2025, sources listed in config.py BUS_TERMINALS); half of the boardings are residents leaving from home, as daily round trips from census homes with a 45-minute decay (35 k trips). No synthetic residents or long-distance flows are added.
 
 Vintages: residents 2022, commuting 2022 (municipal pairs 2010; RMSP pairs and zone flows from the 2023 OD survey), jobs 2025 (RAIS), addresses 2022, students 2025, OSM December 2026.
 ```
@@ -199,9 +199,9 @@ por causa da Pesquisa OD 2023 na Grande SP) e a Methodology e os Data Source Lin
 
 ## Para lançar uma atualização
 
-1. Mude `VERSION` em `config.py`, por exemplo para `1.3.3`.
+1. Mude `VERSION` em `config.py`, por exemplo para `1.3.4`.
 2. Rode `.venv/bin/python run.py pacote`, ou as etapas que mudaram.
 3. Faça commit e push.
-4. Crie uma Release nova com a tag `v1.3.3` e anexe o zip novo e o `manifest.json`.
+4. Crie uma Release nova com a tag `v1.3.4` e anexe o zip novo e o `manifest.json`.
 
 O Railyard avisa quem já tem o mapa instalado.
