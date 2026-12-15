@@ -16,7 +16,7 @@ install "São Paulo (Macrometrópole)" directly from the Railyard map browser.
 | In the game | Source |
 |---|---|
 | Commuters | 2022 Census sample results by weighting area (IBGE, table 10.1, published 2026): employed people who work away from home in each of the 1,235 weighting areas in the map (332 in the city of São Paulo), split among its census tracts by each tract's population aged 15–59 |
-| Jobs | Formal jobs: RAIS 2025 (Ministry of Labour), active employment links of every establishment by postcode (CEP) and activity (CNAE). Each CEP's jobs go to the CNEFE 2022 work addresses with that CEP, weighted by building floor area × how well the activity fits the building type (office, shop, factory, warehouse, school, health…). Jobs without a register (informal, outsourced staff working at the client, oversized head offices) follow the floor area of non-residential buildings. Municipal totals: the workers the census says arrive there (see Commutes) |
+| Jobs | Formal jobs: RAIS 2025 (Ministry of Labour), active employment links of every establishment by postcode (CEP) and activity (CNAE). Each CEP's jobs go to the CNEFE 2022 work addresses with that CEP, weighted by building floor area × how well the activity fits the building type (office, shop, factory, warehouse, school, health…). Jobs without a register (informal, outsourced staff working at the client, oversized head offices) follow the floor area of non-residential buildings. In the city of São Paulo the non-residential floor area and activity mix of every block come from the municipal property-tax register (GeoSampa, predominant land use 2021); in Santo André the activity type comes from the city's 2020 land-use map (SIGA). Municipal totals: the workers the census says arrive there (see Commutes) |
 | Commutes | Two steps. From each weighting area to each municipality: 2022 commuters and the 2022 share who stay in their own municipality (per weighting area), and the 2010 Census sample matrix (where people live × where they work) to split those who leave. Inside each block: gravity model with real car travel times on the OSM road network (São Paulo peak-hour speeds), calibrated to a 35-minute mean |
 | Airports | GRU, CGH, Viracopos (VCP) and Campo de Marte: one demand point per passenger terminal, scaled by annual passengers like the official cities |
 | Universities | INEP Higher Education Census 2025: in-person undergraduate enrolments of every campus, located by its address (CEP and number) through CNEFE. 0.6 trips/day per student |
@@ -37,16 +37,20 @@ Buried or culverted streams (`tunnel=*`, negative `layer`, `covered=yes`) are le
 - 11.1 million jobs, 94% of them backed by RAIS establishments (11.9 million formal links in 85
   thousand CEPs).
 - 658 thousand student trips to 359 university addresses and 470 technical schools.
-- 59,512 pops of 200 people, 15,160 demand points. Mean car trip 37 min, mean distance 17 km.
-- 2.38 million buildings and 411 thousand road segments (1.9 million vertices).
+- 59,490 pops of 200 people, 15,111 demand points. Mean car trip 37 min, mean distance 17 km.
+- 2.38 million buildings and 292 thousand road lines (1.5 million vertices).
 - Biggest job centres: Faria Lima/Itaim, Avenida Paulista, Vila Olímpia, Berrini, Centro
   (Sé/República), Congonhas and GRU airports.
 
 ## Limitations
 
 - RAIS counts jobs at the establishment's declared address, not where people physically work;
-  inside a CEP, jobs are split by floor area and generic activity/building-type weights. Only 19%
-  of work addresses have a known building type.
+  inside a CEP, jobs are split by floor area and generic activity/building-type weights. Outside
+  São Paulo and Santo André, only the OSM/CNEFE building type is known (19% of work addresses):
+  the other city halls do not publish land use as open data.
+- Outside the city of São Paulo, OSM has almost no building outlines (e.g. Osasco, Taboão da
+  Serra, Diadema, Praia Grande): those cities show streets without buildings, and their jobs are
+  placed on census addresses with a standard floor area.
 - Commuters per tract follow the tract's 15–59 population inside its weighting area (the census
   publishes employment per weighting area, not per tract).
 - Commutes between municipalities follow the 2010 Census sample (the 2022 Census has not
@@ -82,6 +86,15 @@ goes into the building and water collision indexes.
 
 ## Changelog
 
+- **1.3.0**:
+  - Fix: in demand points and zones on a municipal border, the informal-job weights of one
+    municipality were scaled with the neighbour's factor, piling fake jobs along borders
+    (e.g. 21 thousand jobs in the favelas of Taboão da Serra west of the Pirajuçara, now 4
+    thousand; Taboão 189 → 90 thousand, Embu das Artes 154 → 39 thousand). Each address now
+    uses its own municipality's factor.
+  - Municipal land use: in the city of São Paulo, jobs follow the non-residential floor area
+    and activity mix of each block from the property-tax register (GeoSampa 2021, 53,695
+    blocks); in Santo André, the activity type of the 2020 land-use map (SIGA).
 - **1.2.1**: lighter map for the game, with the same look and demand.
   - Roads: consecutive pieces of the same street are merged into one line, and rural dirt
     roads and unnamed rural streets are dropped (411 k → 292 k lines; 317 → 231 MB of memory).
@@ -122,3 +135,5 @@ goes into the building and water collision indexes.
   available under the Open Database License (ODbL).
 - Census and CNEFE data: Instituto Brasileiro de Geografia e Estatística (IBGE).
 - RAIS: Ministério do Trabalho e Emprego. School and higher-education censuses: INEP.
+- Land use: Prefeitura de São Paulo, [GeoSampa](https://geosampa.prefeitura.sp.gov.br) (CC BY-SA 4.0);
+  Prefeitura de Santo André, SIGA.

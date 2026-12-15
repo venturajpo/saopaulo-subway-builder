@@ -11,7 +11,7 @@ importa. O resultado é um `.zip` em `output/`.
 | No jogo | Fonte |
 |---|---|
 | Quem viaja de cada ponto | Censo 2022, resultados da amostra por área de ponderação (IBGE, tabela 10.1, publicada em 2026): ocupados que trabalham fora de casa em cada uma das 1.235 áreas do mapa (332 na capital), repartidos entre os setores censitários pela população de 15 a 59 anos de cada setor |
-| Empregos de cada ponto | Empregos formais: RAIS 2025 (Ministério do Trabalho), vínculos ativos de cada estabelecimento por CEP e atividade (CNAE). Os empregos de cada CEP vão para os endereços de trabalho do CNEFE 2022 daquele CEP, pesados pela área construída do prédio × a afinidade entre a atividade e o tipo do prédio (escritório, comércio, indústria, depósito, escola, saúde…). Empregos sem registro (informais, terceirizados no cliente, sedes enormes) seguem a área construída dos prédios não residenciais. Total de cada município: os trabalhadores que o Censo diz que chegam lá |
+| Empregos de cada ponto | Empregos formais: RAIS 2025 (Ministério do Trabalho), vínculos ativos de cada estabelecimento por CEP e atividade (CNAE). Os empregos de cada CEP vão para os endereços de trabalho do CNEFE 2022 daquele CEP, pesados pela área construída do prédio × a afinidade entre a atividade e o tipo do prédio (escritório, comércio, indústria, depósito, escola, saúde…). Empregos sem registro (informais, terceirizados no cliente, sedes enormes) seguem a área construída dos prédios não residenciais. Na capital, a área construída não residencial e a mistura de atividades de cada quadra vêm do cadastro do IPTU (GeoSampa, uso predominante 2021); em Santo André, o tipo de atividade vem do mapa de uso do solo de 2020 (SIGA). Total de cada município: os trabalhadores que o Censo diz que chegam lá |
 | Quem vai de onde para onde | Em duas etapas. De cada área de ponderação para cada município: viajantes e fração que fica no próprio município do Censo 2022 (por área), e a matriz da amostra do Censo 2010 (onde mora × onde trabalha) para dividir quem sai. Dentro de cada bloco: modelo gravitacional com tempo de carro real na malha do OSM (velocidades de pico de SP), calibrado para 35 min de média |
 | Universidades | Censo da Educação Superior 2025 (INEP): matrículas presenciais de graduação de cada campus, localizado pelo CEP e número via CNEFE. 0,6 viagem por aluno por dia |
 | Escolas técnicas | Censo Escolar 2025 (INEP): matrículas presenciais de educação profissional (ETEC, IF, SENAI, SENAC e outras). O INEP não publica mais o endereço: a escola é achada pelo nome entre os endereços de ensino do CNEFE do distrito, ou fica no centro do distrito. 0,6 viagem por aluno por dia |
@@ -59,6 +59,16 @@ Dá para rodar uma etapa de cada vez: `download`, `osm`, `costa`, `profundidade`
 
 ## Versões
 
+- **1.3.0**:
+  - Correção: nos pontos e zonas que ficam na divisa entre dois municípios, o peso dos empregos
+    sem registro de um município era escalado com o fator do vizinho, criando empregos falsos
+    ao longo das divisas (ex.: 21 mil empregos nas favelas de Taboão da Serra a oeste do
+    Pirajuçara, agora 4 mil; Taboão 189 → 90 mil, Embu das Artes 154 → 39 mil). Agora cada
+    endereço usa o fator do próprio município.
+  - Uso do solo das prefeituras: na capital, os empregos seguem a área construída não
+    residencial e a mistura de atividades de cada quadra do cadastro do IPTU (GeoSampa, uso
+    predominante 2021, 53.695 quadras); em Santo André, o tipo de atividade do mapa de uso do
+    solo de 2020 (SIGA). As outras prefeituras não publicam o uso do solo em formato aberto.
 - **1.2.1**: mapa mais leve para o jogo, sem mudar o que aparece na tela nem a demanda.
   - Ruas: trechos seguidos da mesma rua viram uma linha só, e estradas vicinais e ruas sem
     nome da zona rural saem (411 mil → 292 mil linhas; 317 → 231 MB de memória).
@@ -96,7 +106,7 @@ Dá para rodar uma etapa de cada vez: `download`, `osm`, `costa`, `profundidade`
 - **1.0.1**: o mar agora aparece (Baixada Santista e Litoral Norte).
 - **1.0.0**: primeira versão.
 
-## Resultado da versão 1.2.0
+## Resultado da versão 1.3.0
 
 - 29,3 milhões de moradores (Censo 2022); a capital tem 11.451.999, igual ao IBGE.
 - 11,2 milhões de viagens diárias ao trabalho (38% dos moradores). Na capital são 4,25 milhões,
@@ -106,8 +116,8 @@ Dá para rodar uma etapa de cada vez: `download`, `osm`, `costa`, `profundidade`
 - 11,1 milhões de empregos, 94% deles com base em estabelecimentos da RAIS (11,9 milhões de
   vínculos formais em 85 mil CEPs).
 - 658 mil viagens de alunos para 359 endereços de universidades e 470 escolas técnicas.
-- 59.512 pops de 200 pessoas, 15.160 pontos. Tempo médio de carro 37 min, distância média 17 km.
-- 2,38 milhões de prédios e 411 mil trechos de rua com 1,9 milhão de pontos (próximo de Tóquio no jogo).
+- 59.490 pops de 200 pessoas, 15.111 pontos. Tempo médio de carro 37 min, distância média 17 km.
+- 2,38 milhões de prédios e 292 mil linhas de rua com 1,5 milhão de pontos.
 - Maiores polos de emprego: Faria Lima/Itaim, Paulista, Vila Olímpia, Berrini, Centro
   (Sé/República) e os aeroportos de Congonhas e GRU.
 
@@ -115,7 +125,12 @@ Dá para rodar uma etapa de cada vez: `download`, `osm`, `costa`, `profundidade`
 
 - A RAIS conta o emprego no endereço declarado do estabelecimento, não onde a pessoa trabalha
   de fato; dentro de cada CEP, os empregos são divididos pela área construída e por pesos
-  genéricos de atividade × tipo de prédio. Só 19% dos endereços de trabalho têm tipo conhecido.
+  genéricos de atividade × tipo de prédio. Fora da capital e de Santo André, só se conhece o tipo
+  de prédio do OSM/CNEFE (19% dos endereços de trabalho): as outras prefeituras não publicam o
+  uso do solo em formato aberto.
+- Fora da capital, o OSM quase não tem contorno de prédios (ex.: Osasco, Taboão da Serra,
+  Diadema, Praia Grande): essas cidades aparecem com ruas e sem construções, e os empregos ficam
+  nos endereços do Censo com uma área construída padrão.
 - Quem viaja em cada setor segue a população de 15 a 59 anos do setor dentro da área de
   ponderação (o Censo publica ocupação por área de ponderação, não por setor).
 - As viagens entre municípios seguem a amostra do Censo 2010 (o Censo 2022 ainda não publicou

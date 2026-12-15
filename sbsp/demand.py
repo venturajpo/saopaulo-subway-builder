@@ -266,6 +266,51 @@ def building_types(polys, btag, floor_area, heights, share, osm, bld, esp):
     return t
 
 
+LU_G = {}
+
+
+def apply_landuse(lon, lat, w, atype):
+    """Uso do solo das prefeituras (sbsp/landuse.py) em cada endereço de trabalho.
+
+    Devolve o peso de cada endereço e a matriz de afinidade endereço × grupo de atividade.
+    - Quadras de São Paulo (área construída não residencial do IPTU por quadra): o peso dos
+      endereços de trabalho da quadra passa a somar a área não residencial da quadra
+      (dividida entre eles pelo peso do prédio de cada um), mais 10% do peso antigo para não
+      zerar quem trabalha em quadra só residencial.
+    - Tipo de atividade: onde o prédio não tem tipo conhecido, a afinidade vem da mistura de
+      usos da quadra (São Paulo) ou da categoria do polígono (Santo André)."""
+    from . import landuse
+    LU_G.update(landuse.G)
+    types = sorted(set(atype.tolist()))
+    tab = np.array([[affinity(g, t) for g in landuse.GROUPS] for t in types])
+    aff = tab[np.searchsorted(types, atype)]
+    lu = landuse.load()
+    if not len(lu["geoms"]):
+        return w, aff
+    ai, qi = shapely.STRtree(lu["geoms"]).query(shapely.points(lon, lat), predicate="within")
+    ai, first = np.unique(ai, return_index=True)
+    qi = qi[first]
+    sh, resid, nonres = lu["shares"][qi], lu["residencial"][qi], lu["nonres_m2"][qi]
+    # afinidade pela mistura de usos, só onde o prédio não tem tipo próprio
+    near = np.zeros((len(landuse.GROUPS), len(landuse.GROUPS)))
+    for a, b in NEAR:
+        near[landuse.G[a], landuse.G[b]] = 1.0
+    free = atype[ai] == ""
+    mix = 0.3 + 3.7 * sh + 1.2 * sh @ near.T
+    use = free & (sh.sum(1) > 0)
+    aff[ai[use]] = mix[use]
+    aff[ai[free & resid]] = 0.2
+    # peso pela área construída não residencial da quadra (São Paulo)
+    m = np.isfinite(nonres)
+    old = w.copy()
+    sumw = np.bincount(qi[m], weights=old[ai[m]], minlength=len(lu["geoms"]))
+    w = w.copy()
+    w[ai[m]] = nonres[m] * old[ai[m]] / np.maximum(sumw[qi[m]], 1e-9) + 0.1 * old[ai[m]]
+    log(f"  uso do solo das prefeituras: {len(ai):,} endereços de trabalho dentro de um polígono; "
+        f"{m.sum():,} com área não residencial do IPTU (São Paulo), tipo de atividade novo para {use.sum():,}")
+    return w, aff
+
+
 def load_jobs():
     """Empregos por endereço de trabalho do CNEFE 2022.
 
@@ -315,6 +360,7 @@ def load_jobs():
     lon, lat, mun, w, cep, atype = lon[keep], lat[keep], mun[keep], w[keep], cep[keep], atype[keep]
     log(f"  {inb[work].mean():.0%} dos endereços de trabalho caem dentro de um prédio do OSM; tipo conhecido "
         f"para {(atype != '').mean():.0%} deles")
+    w, aff = apply_landuse(lon, lat, w, atype)
 
     # ---- RAIS por CEP e atividade
     rjobs, pool = rais.load(sorted(set(mun.tolist())))
@@ -329,7 +375,7 @@ def load_jobs():
         a, b = np.searchsorted(ceps_sorted, c), np.searchsorted(ceps_sorted, c, side="right")
         if b > a:
             sel = order[a:b]
-            wt = w[sel] * np.array([affinity(g, t) for t in atype[sel]])
+            wt = w[sel] * aff[sel, LU_G[g]]
             jr[sel] += v * wt / wt.sum()
             placed["endereços do CEP"] += v
             continue
@@ -565,27 +611,17 @@ def onehot(idx, n):
     return Z
 
 
-def flows_by_area(O, Dr, Dc, T, zm, mun_list, za, ap_home, contain_ap, pool):
-    """Viagens entre zonas em duas etapas:
-    1. de cada área de ponderação para cada município: Censo 2022 (viajantes e fração que
-       fica no município, por área) + matriz de municípios do Censo 2010 para quem sai;
-    2. dentro de cada bloco área × município: gravitacional pelo tempo de carro entre zonas.
-
-    Também fecha os empregos: o total de cada município vira o número de viajantes que o
-    Censo diz que chegam lá; dentro do município, a RAIS (Dr, por CEP) e o resto (Dc, forma
-    pelos endereços do CNEFE) dividem esse total. Devolve as viagens e, por zona, os fatores
-    que transformam Dr e Dc em empregos."""
+def area_blocks(O, D0, T, zm, mun_list, za, ap_home, contain_ap):
+    """Etapa 1 das viagens: de cada área de ponderação para cada município, só com dados do
+    Censo (viajantes e fração que fica no município, por área, 2022; matriz de municípios do
+    Censo 2010 para quem sai). `D0` (empregos iniciais por zona) só serve para calibrar o
+    decaimento e a semente gravitacional."""
     from . import od2010
     nm, na = len(mun_list) + 1, len(ap_home) + 1  # + índice extra (aeroportos, escolas, zonas sem moradores)
     home = np.append(ap_home, -1)
     Zd, Zo = onehot(zm, nm), onehot(za, na)
-    pool_arr = np.array([pool.get(m, 0.0) for m in mun_list] + [0.0])
-    Dc_m = Zd.T @ Dc
-    Dc_norm = np.divide(Dc, Dc_m[zm], out=np.zeros_like(Dc), where=Dc_m[zm] > 0)
-    D0 = Dr + pool_arr[zm] * Dc_norm
     D0 = D0 / D0.sum() * O.sum()
     beta = calibrate_beta(O, D0, T, C.TARGET_MEAN_COMMUTE_MIN * 60)
-
     R = Zo.T @ O
     W = np.outer(O, D0)
     den = Zo.T @ W @ Zd
@@ -598,29 +634,39 @@ def flows_by_area(O, Dr, Dc, T, zm, mun_list, za, ap_home, contain_ap, pool):
         if o in idx and d in idx:
             prior[idx[o], idx[d]] += w
     Q = area_quotas(R, home, prior, grav_seed, np.append(contain_ap, np.nan))
-
-    # ---- empregos: total do município pelo Censo; dentro dele, RAIS + resto
-    S2 = Q.sum(0)
-    Rr = Zd.T @ Dr
-    k = np.where(Rr + pool_arr >= S2, np.divide(S2, Rr + pool_arr, out=np.zeros(nm), where=Rr + pool_arr > 0), 1.0)
-    rest = np.where(Rr + pool_arr >= S2, k * pool_arr, S2 - Rr)
-    fa = k[zm]
-    fb = np.divide(rest[zm], Dc_m[zm], out=np.zeros(len(O)), where=Dc_m[zm] > 0)
-    D = Dr * fa + Dc * fb
-    for m in np.nonzero((Zd.T @ D < 0.5 * S2) & (S2 > 0))[0]:  # município sem endereço de trabalho
-        zs = zm == m
-        D[zs] = S2[m] * O[zs] / max(O[zs].sum(), 1e-9)
-    formal = np.minimum(Rr + pool_arr, S2).sum() / S2.sum()
-    log(f"empregos: {S2.sum():,.0f} pelo Censo; {formal:.0%} cobertos pela RAIS, o resto pelos endereços do CNEFE")
-    for code in (3550308, 3509502, 3549904, 3552205, 3518800):
-        if code in idx:
-            i = idx[code]
-            log(f"  {code}: RAIS {Rr[i] + pool_arr[i]:,.0f} → pelo Censo {S2[i]:,.0f}")
     stay = sum(Q[a, home[a]] for a in range(na) if home[a] >= 0) / Q.sum()
     log(f"blocos área de ponderação × município: {na - 1:,} áreas, {int((prior > 0).sum()):,} pares de municípios "
         f"em 2010; {stay:.1%} ficam no próprio município")
+    return Q, beta, prior, home
 
-    # ---- dentro de cada bloco: decaimento pelo tempo, calibrado para o tempo médio
+
+def municipal_job_factors(S2, mun_list, rais_m, pool, jm, jc):
+    """Fatores que transformam RAIS e forma em empregos, por município. O total de cada
+    município é o número de viajantes que o Censo diz que chegam lá (S2); dentro dele, a RAIS
+    (por CEP) e o resto (forma pelos endereços do CNEFE) dividem esse total."""
+    nm = len(mun_list) + 1
+    idx = {m: i for i, m in enumerate(mun_list)}
+    Rr = np.array([rais_m.get(m, 0.0) for m in mun_list] + [0.0])
+    pool_arr = np.array([pool.get(m, 0.0) for m in mun_list] + [0.0])
+    Dc_m = np.bincount([idx.get(m, nm - 1) for m in jm], weights=jc, minlength=nm)
+    k = np.where(Rr + pool_arr >= S2, np.divide(S2, Rr + pool_arr, out=np.zeros(nm), where=Rr + pool_arr > 0), 1.0)
+    rest = np.where(Rr + pool_arr >= S2, k * pool_arr, S2 - Rr)
+    fb = np.divide(rest, Dc_m, out=np.zeros(nm), where=Dc_m > 0)
+    formal = np.minimum(Rr + pool_arr, S2).sum() / S2.sum()
+    log(f"empregos: {S2.sum():,.0f} pelo Censo; {formal:.0%} cobertos pela RAIS, o resto pelos endereços do CNEFE")
+    for code in (3550308, 3509502, 3549904, 3552205, 3518800, 3552809):
+        if code in idx:
+            i = idx[code]
+            log(f"  {code}: RAIS {Rr[i] + pool_arr[i]:,.0f} → pelo Censo {S2[i]:,.0f}")
+    return k, fb
+
+
+def zone_flows(O, D, T, za, zm, Q, beta, prior, home, mun_list):
+    """Etapa 2: dentro de cada bloco área × município, gravitacional pelo tempo de carro entre
+    zonas, balanceado para viajantes e empregos por zona e o total de cada bloco."""
+    nm, na = len(mun_list) + 1, Q.shape[0]
+    Zd, Zo = onehot(zm, nm), onehot(za, na)
+    idx = {m: i for i, m in enumerate(mun_list)}
     Tn = T - T.min(axis=1, keepdims=True)
     target_s = C.TARGET_MEAN_COMMUTE_MIN * 60
     lo, hi = beta / 20, beta * 3
@@ -642,7 +688,7 @@ def flows_by_area(O, Dr, Dc, T, zm, mun_list, za, ap_home, contain_ap, pool):
             share10 = prior[i, j] / max(prior[i].sum() - prior[i, i], 1e-9)
             share = Bm[i, j] / max(Bm[i].sum() - Bm[i, i], 1e-9)
             log(f"  {o}→{d}: {Bm[i, j]:,.0f} viagens, {share:.0%} de quem sai de {o} (2010: {share10:.0%})")
-    return M, fa, fb, D
+    return M
 
 
 def allocate(n, weights, rng):
@@ -689,15 +735,26 @@ def run():
         a = acc[(cx, cy)]; a[0] += p; a[3] += s * lo; a[4] += s * la; a[5] += s
         cmun[(cx, cy)][m] += s
         cap[(cx, cy)][ap if ap >= 0 else -m] += p  # sem área: o município faz as vezes de área
+    # os empregos ficam separados por município dentro de cada célula: o peso de forma (jc)
+    # é normalizado em cada município e só vira número de empregos com o fator do próprio
+    # município (uma célula ou zona na divisa mistura endereços de dois municípios)
+    cjob = defaultdict(lambda: defaultdict(lambda: np.zeros(2)))  # célula → município → [RAIS, forma]
     for cx, cy, (lo, la), r_, c_, s, m in zip(jcx, jcy, jxy, jr, jc, jshare, jmun):
         a = acc[(cx, cy)]; a[1] += r_; a[2] += c_; a[3] += s * lo; a[4] += s * la; a[5] += s
         cmun[(cx, cy)][m] += s
+        cjob[(cx, cy)][m] += (r_, c_)
     keys = list(acc)
     arr = np.array([acc[k] for k in keys])
     P_mun = [max(cmun[k].items(), key=lambda kv: kv[1])[0] for k in keys]
     P_ap = [max(cap[k].items(), key=lambda kv: kv[1])[0] if k in cap else 0 for k in keys]
-    P_res, P_jr, P_jc = arr[:, 0], arr[:, 1], arr[:, 2]
-    P_job = P_jr + P_jc * np.array([pool.get(m, 0.0) for m in P_mun])
+    P_res = arr[:, 0]
+    # pares (ponto, município, RAIS, forma)
+    jp, jm, jr_p, jc_p = [], [], [], []
+    for i, k in enumerate(keys):
+        for m, (r_, c_) in cjob[k].items():
+            jp.append(i); jm.append(m); jr_p.append(r_); jc_p.append(c_)
+    jp, jm, jr_p, jc_p = np.array(jp, dtype=int), np.array(jm, dtype=np.int64), np.array(jr_p), np.array(jc_p)
+    P_job = np.bincount(jp, weights=jr_p + jc_p * np.array([pool.get(m, 0.0) for m in jm]), minlength=len(keys))
     P_lon, P_lat = arr[:, 3] / arr[:, 5], arr[:, 4] / arr[:, 5]
     P_id = [f"{C.CODE}_{k[0]}_{k[1]}" for k in keys]
     # aeroportos entram como pontos próprios
@@ -723,9 +780,6 @@ def run():
     # escala: moradores → viajantes; peso de emprego → empregos
     P_res = P_res / P_res.sum() * N
     P_job = np.where(is_air, air_jobs_arr, np.where(is_spec, spec_arr, P_job / P_job.sum() * (N - air_jobs)))
-    extra_pts = len(P_id) - n_regular
-    P_jr = np.concatenate([P_jr, np.zeros(extra_pts)])
-    P_jc = np.concatenate([P_jc, np.zeros(extra_pts)])
     log(f"{len(P_id)} pontos de demanda (células de {C.POINT_GRID_M} m)")
 
     # ---- malha viária e zonas
@@ -784,13 +838,33 @@ def run():
         F[:, z] = Z_job[z] * w / w.sum()
     O = np.maximum(Z_res - F.sum(axis=1), 0)
     spec_z = np.unique(P_zone[is_spec])
-    Dr = np.bincount(P_zone, weights=P_jr, minlength=nz)
-    Dc = np.bincount(P_zone, weights=P_jc, minlength=nz)
-    M, fa, fb, _ = flows_by_area(O, Dr, Dc, T, zm, mun_list, za, ap_home, ap_contain, pool)
-    F += M
-    # empregos de cada ponto comum = RAIS × fator da zona + resto × fator da zona
     reg = ~(is_air | is_spec)
-    P_job = np.where(reg, P_jr * fa[P_zone] + P_jc * fb[P_zone], P_job)
+    D0 = np.bincount(P_zone, weights=np.where(reg, P_job, 0.0), minlength=nz)
+    Q, beta, prior, home = area_blocks(O, D0, T, zm, mun_list, za, ap_home, ap_contain)
+    # empregos de cada ponto: RAIS × fator do município + forma × fator do município
+    fa, fb = municipal_job_factors(Q.sum(0), mun_list, rais_m, pool, jm, jc_p)
+    mi = np.array([mun_idx.get(m, len(mun_list)) for m in jm])
+    P_job = np.where(reg, 0.0, P_job)
+    P_job[:n_regular] = np.bincount(jp, weights=jr_p * fa[mi] + jc_p * fb[mi], minlength=n_regular)
+    S2 = Q.sum(0)
+    Zd = onehot(zm, len(mun_list) + 1)
+    pm = np.array([mun_idx.get(m, len(mun_list)) for m in P_mun])
+    got = np.bincount(pm[:n_regular], weights=P_job[:n_regular], minlength=len(mun_list) + 1)
+    for m in np.nonzero((got < 0.5 * S2) & (S2 > 0))[0]:  # município sem endereço de trabalho
+        sel = np.nonzero(reg & (pm == m))[0]
+        if len(sel) and P_res[sel].sum() > 0:
+            P_job[sel] += (S2[m] - got[m]) * P_res[sel] / P_res[sel].sum()
+    # zonas na divisa: o total de cada bloco de destino (município da zona) tem que bater com o
+    # Censo para o balanceamento fechar; o ajuste é pequeno e vale para todos os pontos da zona
+    D = np.bincount(P_zone, weights=np.where(reg, P_job, 0.0), minlength=nz)
+    Dm = Zd.T @ D
+    adj = np.divide(S2, Dm, out=np.ones_like(S2), where=Dm > 0)
+    log(f"  ajuste das zonas na divisa: mediana {np.median(adj[Dm > 0]):.3f}, "
+        f"faixa {adj[Dm > 0].min():.2f}–{adj[Dm > 0].max():.2f}")
+    P_job = np.where(reg, P_job * adj[zm[P_zone]], P_job)
+    D = D * adj[zm]
+    M = zone_flows(O, D, T, za, zm, Q, beta, prior, home, mun_list)
+    F += M
     # alunos: saem de onde as pessoas moram, com decaimento pelo tempo de carro; são
     # viagens a mais, não tiram trabalhadores de lugar nenhum
     for z in spec_z:

@@ -20,6 +20,8 @@ def run():
     download(C.INEP_ESCOLAR_URL, C.RAW / "inep" / C.INEP_ESCOLAR_ZIP, "Censo Escolar (INEP)")
     download(C.INEP_SUPERIOR_URL, C.RAW / "inep" / C.INEP_SUPERIOR_ZIP, "Censo da Educação Superior (INEP)")
     download(C.RAIS_ESTAB_URL, C.RAW / "rais" / C.RAIS_ESTAB_FILE, "RAIS, estabelecimentos")
+    from . import landuse
+    landuse.download()  # uso do solo das prefeituras que publicam em WFS
     amostra = C.RAW / "censo2022amostra"
     download(C.AREAS_COMPOSICAO_URL, amostra / "composicao_areas.xlsx", "setores de cada área de ponderação")
     download(C.AREAS_TABELAS_URL, amostra / "tabelas_xlsx.zip", "tabelas por área de ponderação (Censo 2022)")

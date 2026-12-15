@@ -32,12 +32,13 @@ CODE = _A["code"]       # código da cidade no jogo (2 a 4 letras maiúsculas)
 NAME = _A["name"]
 COUNTRY = "BR"
 CREATOR = "joao"
-VERSION = "1.2.1"
+VERSION = "1.3.0"
 REGISTRY_ID = "sao-paulo-macrometropole"  # Map ID no registro do Railyard
 GAME_VERSION_RANGE = ">=1.8.0"            # versões do Subway Builder em que o mapa foi testado
 DESCRIPTION = (
     _A["desc"] + " Trabalhadores por setor censitário do Censo 2022 (IBGE); empregos formais "
-    "da RAIS por CEP e atividade, nos endereços do CNEFE 2022 e prédios do OSM; viagens entre "
+    "da RAIS por CEP e atividade, nos endereços do CNEFE 2022 e prédios do OSM, com o uso do "
+    "solo das prefeituras de São Paulo (IPTU por quadra) e Santo André; viagens entre "
     "municípios do Censo; universidades e escolas técnicas do INEP; ruas, "
     "prédios e aeroportos do OpenStreetMap. Dados do mapa © colaboradores do OpenStreetMap (ODbL)."
 )

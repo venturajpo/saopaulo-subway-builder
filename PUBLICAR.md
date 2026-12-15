@@ -19,8 +19,8 @@ formulário.
 ## 2. Criar a Release com o mapa
 
 1. No repositório, vá em **Releases → Draft a new release**.
-2. Em **Tag**, escreva `v1.2.1`. Ela tem que ser igual à `VERSION` do `config.py`.
-3. Em **Title**, escreva `São Paulo (Macrometrópole) 1.2.1`.
+2. Em **Tag**, escreva `v1.3.0`. Ela tem que ser igual à `VERSION` do `config.py`.
+3. Em **Title**, escreva `São Paulo (Macrometrópole) 1.3.0`.
 4. Na descrição, cole este texto:
 
    ```
@@ -32,7 +32,7 @@ formulário.
    ```
 5. Arraste para a área de anexos **dois arquivos**, que ficam em `output/`:
    - `manifest.json`: o registro recusa a Release sem ele;
-   - `SAO-sao-paulo-1.2.1.zip`, que tem 439 MB.
+   - `SAO-sao-paulo-1.3.0.zip`, que tem 439 MB.
 
    Espere o upload terminar antes de publicar.
 6. Clique em **Publish release**.
@@ -122,9 +122,9 @@ Marque as duas caixas dos termos e clique em **Create**.
 - Um mantenedor confere as respostas e aprova o mapa. Como já existe um mapa do
   Rio, o Brasil tem um "piso de qualidade", e o mantenedor pode pedir ajustes.
 
-## 6. Atualizar o registro e o questionário (versão 1.2.0)
+## 6. Atualizar o registro e o questionário (versão 1.3.0)
 
-A 1.2.0 mudou empregos, viajantes e viagens. Depois de publicar a Release `v1.2.0`:
+A 1.2.0 mudou empregos, viajantes e viagens, e a 1.3.0 mudou a distribuição dos empregos. Depois de publicar a Release `v1.3.0`:
 
 **Issue de publicação** (https://github.com/Subway-Builder-Modded/registry/issues/16499):
 clique em **…** → **Edit**, marque também **schools** e **universities** em *Special
@@ -160,6 +160,8 @@ https://ftp.ibge.gov.br/Censos/Censo_Demografico_2022/Microdados_e_Areas_de_Pond
 https://sidra.ibge.gov.br/tabela/10329
 https://ftp.ibge.gov.br/Censos/Censo_Demografico_2010/Resultados_Gerais_da_Amostra/Microdados/
 ftp://ftp.mtps.gov.br/pdet/microdados/RAIS/2025/
+https://geoserver.geosampa.prefeitura.sp.gov.br/geoserver/geoportal/ows?service=WFS&request=GetCapabilities (layer uso_predominante_solo_2021_simples)
+https://siga.santoandre.sp.gov.br/geoserver/ows?service=WFS&request=GetCapabilities (layer SIGA_PLA_USO_SOLO_MZU_2020)
 https://ftp.ibge.gov.br/Cadastro_Nacional_de_Enderecos_para_Fins_Estatisticos/Censo_Demografico_2022/Arquivos_CNEFE/CSV/Municipio/35_SP/
 https://www.gov.br/inep/pt-br/acesso-a-informacao/dados-abertos/microdados/censo-escolar
 https://www.gov.br/inep/pt-br/acesso-a-informacao/dados-abertos/microdados/censo-da-educacao-superior
@@ -169,13 +171,13 @@ https://download.geofabrik.de/south-america/brazil/sudeste-latest.osm.pbf
 **Methodology** (substitua tudo):
 
 ```
-UPDATE FOR VERSION 1.2.0 — jobs, residents and flows changed.
+UPDATE FOR VERSION 1.3.0 — job placement uses municipal land use (São Paulo, Santo André); border fix.
 
-Pipeline: open-source Python generator (https://github.com/venturajpo/saopaulo-subway-builder, release v1.2.0). Map area: São Paulo Macrometropolis bbox (-47.62,-24.06,-45.75,-22.70), 29.3 M residents in 123 municipalities.
+Pipeline: open-source Python generator (https://github.com/venturajpo/saopaulo-subway-builder, release v1.3.0). Map area: São Paulo Macrometropolis bbox (-47.62,-24.06,-45.75,-22.70), 29.3 M residents in 123 municipalities.
 
 RESIDENTS (commuters) — Magnitude: 2022 Census sample results by weighting area (área de ponderação), table 10.1 published by IBGE in 2026: employed persons aged 10+ who work away from home ("Município de residência - fora do domicílio" + "Outro município"), for each of the 1,235 weighting areas covering the map (332 in the city of São Paulo; e.g. the city sums to 4.25 M, matching the municipal table 10329). Fine-scale shape: measured population aged 15–59 of every census tract (2022 Census "Agregados por setores — demografia", V01034–V01039); each tract gets its weighting area's commuters × its share of the area's 15–59 population (area totals include tracts outside the map). Tracts with suppressed age cells (0.7% of the population) use the municipal 15–59 share. Result: 11.2 M commuters, 38% of residents. Tracts are merged into a 600 m grid of demand points (rendering density only). So: measured employed residents at weighting-area grain, spread to tracts by measured working-age counts — not measured employed residents per tract.
 
-JOBS — Formal jobs: RAIS 2025 establishment microdata (Ministry of Labour), active employment links on 31 Dec by establishment, with CEP (postcode) and CNAE class: 11.9 M links in the map's municipalities, 85 k CEPs. Links are counted at the declared establishment address. Two exceptions go to a municipal pool instead of a single CEP (15% of links): outsourced staff who work at the client (CNAE 78 temporary labour, 80 security, 81 cleaning/facilities) and oversized head-office registrations (public administration above 2,000 links at one address, any establishment above 10,000). Placement: each CEP × activity group goes to the CNEFE 2022 non-residential addresses with that CEP (81% of links), weighted by the OSM building's floor area × non-residential share × a generic affinity between activity group (office, retail, industry, warehouse/logistics, education, health, religious, agriculture; from the CNAE division) and building type (from the OSM building tag, CNEFE species inside the building, OSM industrial/commercial landuse, or size: large low footprints = industry, towers with mostly non-residential addresses = office; 19% of work addresses get a type, the rest are neutral). CEPs with no CNEFE work address go to the CEP centroid (4%) or the 5-digit CEP region (14%). The affinity weights are generic rules of thumb, not calibrated to São Paulo. Municipal totals are reconciled to the census flows below (workers arriving in each municipality: 11.1 M), because RAIS counts at the declared address (São Paulo city: 5.48 M in RAIS → 4.96 M by census flows); RAIS covers 94% of the census total and the remainder (informal work) follows the floor area of non-residential buildings.
+JOBS — Formal jobs: RAIS 2025 establishment microdata (Ministry of Labour), active employment links on 31 Dec by establishment, with CEP (postcode) and CNAE class: 11.9 M links in the map's municipalities, 85 k CEPs. Links are counted at the declared establishment address. Two exceptions go to a municipal pool instead of a single CEP (15% of links): outsourced staff who work at the client (CNAE 78 temporary labour, 80 security, 81 cleaning/facilities) and oversized head-office registrations (public administration above 2,000 links at one address, any establishment above 10,000). Placement: each CEP × activity group goes to the CNEFE 2022 non-residential addresses with that CEP (81% of links), weighted by the OSM building's floor area × non-residential share × a generic affinity between activity group (office, retail, industry, warehouse/logistics, education, health, religious, agriculture; from the CNAE division) and building type (from the OSM building tag, CNEFE species inside the building, OSM industrial/commercial landuse, or size: large low footprints = industry, towers with mostly non-residential addresses = office; 19% of work addresses get a type, the rest are neutral). CEPs with no CNEFE work address go to the CEP centroid (4%) or the 5-digit CEP region (14%). The affinity weights are generic rules of thumb, not calibrated to São Paulo. Municipal totals are reconciled to the census flows below (workers arriving in each municipality: 11.1 M), because RAIS counts at the declared address (São Paulo city: 5.48 M in RAIS → 4.96 M by census flows); RAIS covers 94% of the census total and the remainder (informal work) follows the floor area of non-residential buildings. Municipal land use (1.3.0): in the city of São Paulo, the work addresses of each fiscal block share the block's non-residential built area from the property-tax register (GeoSampa "Uso do Solo Predominante 2021", 53,695 blocks, 274 M m²; Uso H classes: commerce/services horizontal and vertical, industry, warehouses, schools, special uses, collective uses, garages), and the block's activity mix sets the activity–building affinity where the building has no type of its own (152 k work addresses). In Santo André, the 2020 municipal land-use map (SIGA: residential, commerce/services, industrial, institutional, mixed, infrastructure) sets the activity type. No other city hall in the map publishes land use as open data. Each address's informal-job weight is converted to jobs with its own municipality's factor (1.2.x mixed municipalities in border zones, inflating jobs along municipal borders).
 
 FLOWS — Two stages, no origin-destination survey.
 (1) Weighting area → municipality. For each weighting area: its commuters (2022) and the share who work in their own municipality (2022, table 10.1 of that area); the remaining workers are split among destination municipalities by the 2010 Census sample microdata matrix of the area's municipality (V0660 = "em outro município", V6604 = municipality of work, V0010 weights; 3,666 municipal pairs). A gravity seed carries 2% of the out-commuting mass to cover pairs the 2010 sample did not record. Result: 81.4% of trips stay in the home municipality; e.g. 92% of out-commuters from Guarulhos go to São Paulo, as in 2010. The 2010 matrix only sets the split; all totals are 2022. Origin blocks are the weighting area holding most of each 2.5 km zone's commuters (828 blocks in practice, as some central areas are smaller than a zone).
@@ -189,14 +191,14 @@ Vintages: residents 2022, commuting 2022 (municipal pairs 2010), jobs 2025 (RAIS
 
 Salve e comente `revalidate` na issue para o robô recalcular a nota.
 
-A 1.2.1 só deixou o mapa mais leve: dados, respostas e metodologia continuam os da 1.2.0.
-Basta publicar a Release `v1.2.1`; o registro pega a versão nova sozinho.
+A 1.3.0 mantém as respostas do questionário; mudaram a Methodology e os Data Source Links
+acima (uso do solo da capital e de Santo André e a correção das divisas).
 
 ## Para lançar uma atualização
 
-1. Mude `VERSION` em `config.py`, por exemplo para `1.2.2`.
+1. Mude `VERSION` em `config.py`, por exemplo para `1.3.1`.
 2. Rode `.venv/bin/python run.py pacote`, ou as etapas que mudaram.
 3. Faça commit e push.
-4. Crie uma Release nova com a tag `v1.2.2` e anexe o zip novo e o `manifest.json`.
+4. Crie uma Release nova com a tag `v1.3.1` e anexe o zip novo e o `manifest.json`.
 
 O Railyard avisa quem já tem o mapa instalado.
