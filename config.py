@@ -32,14 +32,14 @@ CODE = _A["code"]       # código da cidade no jogo (2 a 4 letras maiúsculas)
 NAME = _A["name"]
 COUNTRY = "BR"
 CREATOR = "joao"
-VERSION = "1.3.0"
+VERSION = "1.3.1"
 REGISTRY_ID = "sao-paulo-macrometropole"  # Map ID no registro do Railyard
 GAME_VERSION_RANGE = ">=1.8.0"            # versões do Subway Builder em que o mapa foi testado
 DESCRIPTION = (
     _A["desc"] + " Trabalhadores por setor censitário do Censo 2022 (IBGE); empregos formais "
     "da RAIS por CEP e atividade, nos endereços do CNEFE 2022 e prédios do OSM, com o uso do "
     "solo das prefeituras de São Paulo (IPTU por quadra) e Santo André; viagens entre "
-    "municípios do Censo; universidades e escolas técnicas do INEP; ruas, "
+    "municípios do Censo e, na Grande SP, da Pesquisa Origem e Destino 2023 do Metrô; universidades e escolas técnicas do INEP; ruas, "
     "prédios e aeroportos do OpenStreetMap. Dados do mapa © colaboradores do OpenStreetMap (ODbL)."
 )
 
@@ -167,6 +167,17 @@ STUDENT_DECAY_MIN = 30          # alunos vêm de mais perto que passageiros de a
 # --- Empregos formais por CEP: RAIS (Ministério do Trabalho) ---------------------------
 RAIS_ESTAB_FILE = "RAIS_ESTAB_PUB_2025.7z"
 RAIS_ESTAB_URL = "ftp://ftp.mtps.gov.br/pdet/microdados/RAIS/2025/RAIS_ESTAB_PUB.7z"
+
+# --- Pesquisa Origem e Destino 2023 do Metrô (RMSP) -----------------------------------
+OD_METRO_FILE = "Site_190225_PesquisaOD2023.zip"
+OD_METRO_URL = "https://transparencia.metrosp.com.br/sites/default/files/" + OD_METRO_FILE
+# cópia do Internet Archive, usada quando o portal do Metrô está fora do ar
+OD_METRO_ARCHIVE_URL = ("https://web.archive.org/web/20260802141604id_/"
+                        "https://transparencia.metrosp.com.br/sites/default/files/" + OD_METRO_FILE)
+OD_METRO_SHA256 = "1844d38ad83c86cbb679f24c04e317aa49704c5009f8e5a0d0246f026f06bd9d"
+OD_SMOOTH_KM = 2.5      # suavização da matriz da pesquisa (a amostra é esparsa por par de zonas)
+OD_RATIO_CLIP = (0.1, 10.0)   # quanto a pesquisa pode mudar o gravitacional em cada par de zonas
+OD_ITERATIONS = 3
 
 # --- Censo 2022, resultados da amostra por área de ponderação ----------------------
 _AMOSTRA = "https://ftp.ibge.gov.br/Censos/Censo_Demografico_2022/Microdados_e_Areas_de_Ponderacao/"

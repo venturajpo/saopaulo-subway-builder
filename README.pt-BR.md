@@ -12,7 +12,7 @@ importa. O resultado é um `.zip` em `output/`.
 |---|---|
 | Quem viaja de cada ponto | Censo 2022, resultados da amostra por área de ponderação (IBGE, tabela 10.1, publicada em 2026): ocupados que trabalham fora de casa em cada uma das 1.235 áreas do mapa (332 na capital), repartidos entre os setores censitários pela população de 15 a 59 anos de cada setor |
 | Empregos de cada ponto | Empregos formais: RAIS 2025 (Ministério do Trabalho), vínculos ativos de cada estabelecimento por CEP e atividade (CNAE). Os empregos de cada CEP vão para os endereços de trabalho do CNEFE 2022 daquele CEP, pesados pela área construída do prédio × a afinidade entre a atividade e o tipo do prédio (escritório, comércio, indústria, depósito, escola, saúde…). Empregos sem registro (informais, terceirizados no cliente, sedes enormes) seguem a área construída dos prédios não residenciais. Na capital, a área construída não residencial e a mistura de atividades de cada quadra vêm do cadastro do IPTU (GeoSampa, uso predominante 2021); em Santo André, o tipo de atividade vem do mapa de uso do solo de 2020 (SIGA). Total de cada município: os trabalhadores que o Censo diz que chegam lá |
-| Quem vai de onde para onde | Em duas etapas. De cada área de ponderação para cada município: viajantes e fração que fica no próprio município do Censo 2022 (por área), e a matriz da amostra do Censo 2010 (onde mora × onde trabalha) para dividir quem sai. Dentro de cada bloco: modelo gravitacional com tempo de carro real na malha do OSM (velocidades de pico de SP), calibrado para 35 min de média |
+| Quem vai de onde para onde | Em duas etapas. De cada área de ponderação para cada município: viajantes e fração que fica no próprio município do Censo 2022 (por área), e a matriz da amostra do Censo 2010 (onde mora × onde trabalha) para dividir quem sai. Dentro de cada bloco: modelo gravitacional com tempo de carro real na malha do OSM (velocidades de pico de SP), calibrado para 35 min de média Na Grande São Paulo (RMSP), a **Pesquisa Origem e Destino 2023 do Metrô** (28 mil trabalhadores entrevistados com a coordenada de casa e do trabalho, 7,6 milhões de pessoas na expansão) corrige as duas etapas: decide como quem sai do município se divide entre os outros municípios da RMSP e, onde a pesquisa mostra mais ou menos viagens casa → trabalho entre duas regiões do que o gravitacional, o modelo segue a pesquisa |
 | Universidades | Censo da Educação Superior 2025 (INEP): matrículas presenciais de graduação de cada campus, localizado pelo CEP e número via CNEFE. 0,6 viagem por aluno por dia |
 | Escolas técnicas | Censo Escolar 2025 (INEP): matrículas presenciais de educação profissional (ETEC, IF, SENAI, SENAC e outras). O INEP não publica mais o endereço: a escola é achada pelo nome entre os endereços de ensino do CNEFE do distrito, ou fica no centro do distrito. 0,6 viagem por aluno por dia |
 | Aeroportos | GRU, CGH, Viracopos e Campo de Marte: um ponto em cada terminal do OSM. A demanda é proporcional aos passageiros/ano, na mesma escala das cidades oficiais |
@@ -59,6 +59,12 @@ Dá para rodar uma etapa de cada vez: `download`, `osm`, `costa`, `profundidade`
 
 ## Versões
 
+- **1.3.1**: Pesquisa Origem e Destino 2023 do Metrô na Grande São Paulo. Os pares de municípios
+  de quem mora na RMSP vêm da pesquisa (ex.: 88% de quem sai de Guarulhos vai para a capital;
+  92% em 2010), e as viagens casa → trabalho entre regiões seguem a pesquisa: viagens por
+  distância na RMSP (0–5 / 5–10 / 10–20 / 20+ km) eram 21/23/32/24% no gravitacional e agora são
+  39/25/23/13% (pesquisa: 43/23/23/11%); a correlação dos fluxos entre regiões com a pesquisa
+  (células de 10 km) subiu de 0,82 para 0,97. Tempo médio de carro 37 → 32 min.
 - **1.3.0**:
   - Correção: nos pontos e zonas que ficam na divisa entre dois municípios, o peso dos empregos
     sem registro de um município era escalado com o fator do vizinho, criando empregos falsos
@@ -106,17 +112,18 @@ Dá para rodar uma etapa de cada vez: `download`, `osm`, `costa`, `profundidade`
 - **1.0.1**: o mar agora aparece (Baixada Santista e Litoral Norte).
 - **1.0.0**: primeira versão.
 
-## Resultado da versão 1.3.0
+## Resultado da versão 1.3.1
 
 - 29,3 milhões de moradores (Censo 2022); a capital tem 11.451.999, igual ao IBGE.
 - 11,2 milhões de viagens diárias ao trabalho (38% dos moradores). Na capital são 4,25 milhões,
   igual ao Censo de quem trabalha fora de casa.
 - 81% das viagens ficam no próprio município, como no Censo 2022; as outras seguem os pares de
-  municípios de 2010 (ex.: 92% de quem sai de Guarulhos vai para a capital).
+  municípios da Pesquisa OD 2023 na Grande SP (ex.: 88% de quem sai de Guarulhos vai para a
+  capital) e os do Censo 2010 no resto do mapa.
 - 11,1 milhões de empregos, 94% deles com base em estabelecimentos da RAIS (11,9 milhões de
   vínculos formais em 85 mil CEPs).
 - 658 mil viagens de alunos para 359 endereços de universidades e 470 escolas técnicas.
-- 59.490 pops de 200 pessoas, 15.111 pontos. Tempo médio de carro 37 min, distância média 17 km.
+- 59.379 pops de 200 pessoas, 15.116 pontos. Tempo médio de carro 32 min, distância média 14 km.
 - 2,38 milhões de prédios e 292 mil linhas de rua com 1,5 milhão de pontos.
 - Maiores polos de emprego: Faria Lima/Itaim, Paulista, Vila Olímpia, Berrini, Centro
   (Sé/República) e os aeroportos de Congonhas e GRU.
@@ -133,8 +140,14 @@ Dá para rodar uma etapa de cada vez: `download`, `osm`, `costa`, `profundidade`
   nos endereços do Censo com uma área construída padrão.
 - Quem viaja em cada setor segue a população de 15 a 59 anos do setor dentro da área de
   ponderação (o Censo publica ocupação por área de ponderação, não por setor).
-- As viagens entre municípios seguem a amostra do Censo 2010 (o Censo 2022 ainda não publicou
-  os pares de municípios); dentro de cada par vêm de um modelo gravitacional, não de pesquisa.
+- Fora da Grande SP, as viagens entre municípios seguem a amostra do Censo 2010 (o Censo 2022
+  ainda não publicou os pares de municípios) e, dentro de cada par, um modelo gravitacional: a
+  única pesquisa origem-destino com microdados públicos no mapa é a do Metrô (RMSP). A nova
+  pesquisa do Estado começou pela região de Jundiaí em 2026 e ainda não tem resultados; as de
+  Campinas (2011) e da Baixada Santista (2012) não têm banco de dados publicado; a EMTU e a CPTM
+  não publicam matrizes origem-destino.
+- A amostra da pesquisa de 2023 é esparsa por par de zonas, então ela é suavizada em ~2,5 km:
+  corrige o modelo na escala de distritos, não de quadras.
 - Cerca de 40% das escolas técnicas não foram achadas pelo nome e ficam no centro do distrito.
 - Altura de prédios só existe onde o OSM tem `height` ou `building:levels`. Nos
   outros prédios a altura padrão é 6 m.

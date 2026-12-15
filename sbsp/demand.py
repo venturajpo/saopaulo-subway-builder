@@ -611,7 +611,106 @@ def onehot(idx, n):
     return Z
 
 
-def area_blocks(O, D0, T, zm, mun_list, za, ap_home, contain_ap):
+def od_zones(od_workers, proj, zxy, regular):
+    """Zona de casa e de trabalho de cada trabalhador da Pesquisa OD (zona comum mais perto,
+    até 2 km). Devolve (zona casa, zona trabalho, peso)."""
+    from scipy.spatial import cKDTree
+    idx = np.nonzero(regular)[0]
+    tree = cKDTree(zxy[idx])
+    hx, hy = proj.fwd(od_workers["home"][:, 0], od_workers["home"][:, 1])
+    wx, wy = proj.fwd(od_workers["work"][:, 0], od_workers["work"][:, 1])
+    dh, ih = tree.query(np.column_stack([hx, hy]), distance_upper_bound=2000)
+    dw, iw = tree.query(np.column_stack([wx, wy]), distance_upper_bound=2000)
+    ok = np.isfinite(dh) & np.isfinite(dw)
+    log(f"Pesquisa OD 2023: {ok.sum():,} de {len(ok):,} trabalhadores com casa e trabalho dentro do mapa")
+    return idx[ih[ok]], idx[iw[ok]], od_workers["weight"][ok]
+
+
+def od_municipal_prior(prior, od, zm):
+    """Pares de municípios: para quem mora na RMSP, a divisão de quem sai do município passa a
+    vir da Pesquisa OD 2023 (mais recente que a amostra do Censo 2010), misturada com 2010
+    conforme o tamanho da amostra de cada município."""
+    zh, zw, wt = od
+    nm = prior.shape[0]
+    mo, md = zm[zh], zm[zw]
+    S = np.zeros((nm, nm))
+    np.add.at(S, (mo, md), wt)
+    n = np.zeros((nm, nm))
+    np.add.at(n, (mo, md), 1)
+    out = prior.copy()
+    changed = 0
+    for o in range(nm - 1):
+        off_od = S[o].copy(); off_od[o] = 0
+        n_off = n[o].sum() - n[o, o]
+        off10 = prior[o].copy(); off10[o] = 0
+        if n_off < 5 or off10.sum() <= 0:
+            continue
+        lam = n_off / (n_off + 30.0)
+        share = lam * off_od / off_od.sum() + (1 - lam) * off10 / off10.sum()
+        out[o] = share * off10.sum()
+        out[o, o] = prior[o, o]
+        changed += 1
+    log(f"  pares de municípios: {changed} municípios de origem com a divisão de quem sai vinda da Pesquisa OD 2023")
+    return out
+
+
+def od_adjust(M, F, O, D, za, zm, Q, od, zxy, T):
+    """Corrige o gravitacional dentro da RMSP com a Pesquisa OD 2023.
+
+    A matriz da pesquisa (trabalhadores casa → trabalho) e a do modelo são suavizadas com o
+    mesmo núcleo gaussiano (a amostra é esparsa por par de zonas). Onde a pesquisa mostra
+    mais (ou menos) viagens que o modelo entre duas regiões, a propensão daquele par é
+    multiplicada por essa razão (limitada em OD_RATIO_CLIP) e o balanceamento é refeito com
+    as mesmas restrições do Censo (viajantes, empregos e blocos área × município)."""
+    from scipy.sparse import coo_matrix, csr_matrix
+    from scipy.spatial import cKDTree
+    zh, zw, wt = od
+    nz = len(O)
+    # zonas da RMSP = municípios de moradia da pesquisa
+    rm_mun = set(np.unique(zm[zh]).tolist())
+    rm = np.array([m in rm_mun for m in zm]) & (O + D > 0)
+    idx = np.nonzero(rm)[0]
+    sig = C.OD_SMOOTH_KM * 1000
+    tree = cKDTree(zxy[idx])
+    pairs = tree.sparse_distance_matrix(tree, 3 * sig, output_type="coo_matrix")
+    kv = np.exp(-0.5 * (pairs.data / sig) ** 2)
+    K = coo_matrix((np.concatenate([kv, np.ones(len(idx))]),
+                    (np.concatenate([idx[pairs.row], idx]), np.concatenate([idx[pairs.col], idx]))),
+                   shape=(nz, nz)).tocsr()
+    K.sum_duplicates()
+    colsum = np.asarray(K.sum(0)).ravel()
+    K = csr_matrix(K.multiply(1 / np.maximum(colsum, 1e-12)[None, :]))
+    S = coo_matrix((wt, (zh, zw)), shape=(nz, nz)).toarray()
+    mask = np.outer(rm, rm)
+    S = np.where(mask, S, 0.0)
+    M0 = np.where(mask, M, 0.0)
+    S *= M0.sum() / max(S.sum(), 1e-9)
+    Ss = np.asarray(K @ (K @ S).T).T
+    Ms = np.asarray(K @ (K @ M0).T).T
+    kappa = 0.5 * np.median(Ms[mask & (Ms > 0)])
+    R = np.ones_like(F)
+    M2 = M
+    for _ in range(C.OD_ITERATIONS):  # cada rodada corrige o que a anterior não alcançou
+        Ms = np.asarray(K @ (K @ np.where(mask, M2, 0.0)).T).T
+        R = np.where(mask, np.clip(R * (Ss + kappa) / (Ms + kappa), *C.OD_RATIO_CLIP), 1.0)
+        M2 = furness_blocks(O, D, F * R, za, zm, Q)
+
+    d = np.hypot(zxy[:, 0][:, None] - zxy[:, 0][None, :], zxy[:, 1][:, None] - zxy[:, 1][None, :]) / 1000
+
+    def bands(X):
+        h = [X[mask & (d >= lo) & (d < hi)].sum() for lo, hi in ((0, 5), (5, 10), (10, 20), (20, 999))]
+        return [x / sum(h) for x in h]
+    b_s, b_0, b_2 = bands(S), bands(M0), bands(np.where(mask, M2, 0))
+    log(f"  Pesquisa OD na RMSP: razão pesquisa/modelo entre {R[mask].min():.2f} e {R[mask].max():.2f} "
+        f"(mediana {np.median(R[mask & (Ms > 0)]):.2f}); tempo médio de carro "
+        f"{(M * T).sum() / M.sum() / 60:.1f} → {(M2 * T).sum() / M2.sum() / 60:.1f} min")
+    log("  viagens por distância na RMSP (0–5 / 5–10 / 10–20 / 20+ km): pesquisa "
+        + " / ".join(f"{x:.0%}" for x in b_s) + "; gravitacional " + " / ".join(f"{x:.0%}" for x in b_0)
+        + "; corrigido " + " / ".join(f"{x:.0%}" for x in b_2))
+    return M2
+
+
+def area_blocks(O, D0, T, zm, mun_list, za, ap_home, contain_ap, od=None):
     """Etapa 1 das viagens: de cada área de ponderação para cada município, só com dados do
     Censo (viajantes e fração que fica no município, por área, 2022; matriz de municípios do
     Censo 2010 para quem sai). `D0` (empregos iniciais por zona) só serve para calibrar o
@@ -633,6 +732,8 @@ def area_blocks(O, D0, T, zm, mun_list, za, ap_home, contain_ap):
     for (o, d), w in od2010.load().items():
         if o in idx and d in idx:
             prior[idx[o], idx[d]] += w
+    if od is not None:
+        prior = od_municipal_prior(prior, od, zm)
     Q = area_quotas(R, home, prior, grav_seed, np.append(contain_ap, np.nan))
     stay = sum(Q[a, home[a]] for a in range(na) if home[a] >= 0) / Q.sum()
     log(f"blocos área de ponderação × município: {na - 1:,} áreas, {int((prior > 0).sum()):,} pares de municípios "
@@ -661,7 +762,7 @@ def municipal_job_factors(S2, mun_list, rais_m, pool, jm, jc):
     return k, fb
 
 
-def zone_flows(O, D, T, za, zm, Q, beta, prior, home, mun_list):
+def zone_flows(O, D, T, za, zm, Q, beta, prior, home, mun_list, od=None, zxy=None):
     """Etapa 2: dentro de cada bloco área × município, gravitacional pelo tempo de carro entre
     zonas, balanceado para viajantes e empregos por zona e o total de cada bloco."""
     nm, na = len(mun_list) + 1, Q.shape[0]
@@ -677,7 +778,10 @@ def zone_flows(O, D, T, za, zm, Q, beta, prior, home, mun_list):
             lo = beta
         else:
             hi = beta
-    M = furness_blocks(O, D, np.exp(-beta * Tn), za, zm, Q)
+    F = np.exp(-beta * Tn)
+    M = furness_blocks(O, D, F, za, zm, Q)
+    if od is not None:
+        M = od_adjust(M, F, O, D, za, zm, Q, od, zxy, T)
     B = Zo.T @ M @ Zd
     log(f"modelo de viagens: beta={beta * 60:.4f}/min, tempo médio de carro {(M * T).sum() / M.sum() / 60:.1f} min, "
         f"erro nas zonas {np.abs(M.sum(1) - O).sum() / O.sum():.2%}, erro nos blocos {np.abs(B - Q).sum() / Q.sum():.2%}")
@@ -687,7 +791,7 @@ def zone_flows(O, D, T, za, zm, Q, beta, prior, home, mun_list):
             i, j = idx[o], idx[d]
             share10 = prior[i, j] / max(prior[i].sum() - prior[i, i], 1e-9)
             share = Bm[i, j] / max(Bm[i].sum() - Bm[i, i], 1e-9)
-            log(f"  {o}→{d}: {Bm[i, j]:,.0f} viagens, {share:.0%} de quem sai de {o} (2010: {share10:.0%})")
+            log(f"  {o}→{d}: {Bm[i, j]:,.0f} viagens, {share:.0%} de quem sai de {o} (pares de entrada: {share10:.0%})")
     return M
 
 
@@ -840,7 +944,11 @@ def run():
     spec_z = np.unique(P_zone[is_spec])
     reg = ~(is_air | is_spec)
     D0 = np.bincount(P_zone, weights=np.where(reg, P_job, 0.0), minlength=nz)
-    Q, beta, prior, home = area_blocks(O, D0, T, zm, mun_list, za, ap_home, ap_contain)
+    from . import odmetro
+    zxy = np.column_stack([Z_x, Z_y])
+    regular_z = np.bincount(P_zone, weights=reg.astype(float), minlength=nz) > 0
+    od = od_zones(odmetro.workers(), proj, zxy, regular_z)
+    Q, beta, prior, home = area_blocks(O, D0, T, zm, mun_list, za, ap_home, ap_contain, od=od)
     # empregos de cada ponto: RAIS × fator do município + forma × fator do município
     fa, fb = municipal_job_factors(Q.sum(0), mun_list, rais_m, pool, jm, jc_p)
     mi = np.array([mun_idx.get(m, len(mun_list)) for m in jm])
@@ -863,7 +971,7 @@ def run():
         f"faixa {adj[Dm > 0].min():.2f}–{adj[Dm > 0].max():.2f}")
     P_job = np.where(reg, P_job * adj[zm[P_zone]], P_job)
     D = D * adj[zm]
-    M = zone_flows(O, D, T, za, zm, Q, beta, prior, home, mun_list)
+    M = zone_flows(O, D, T, za, zm, Q, beta, prior, home, mun_list, od=od, zxy=zxy)
     F += M
     # alunos: saem de onde as pessoas moram, com decaimento pelo tempo de carro; são
     # viagens a mais, não tiram trabalhadores de lugar nenhum

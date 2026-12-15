@@ -22,6 +22,8 @@ def run():
     download(C.RAIS_ESTAB_URL, C.RAW / "rais" / C.RAIS_ESTAB_FILE, "RAIS, estabelecimentos")
     from . import landuse
     landuse.download()  # uso do solo das prefeituras que publicam em WFS
+    from . import odmetro
+    odmetro.download()  # Pesquisa OD 2023 do Metrô
     amostra = C.RAW / "censo2022amostra"
     download(C.AREAS_COMPOSICAO_URL, amostra / "composicao_areas.xlsx", "setores de cada área de ponderação")
     download(C.AREAS_TABELAS_URL, amostra / "tabelas_xlsx.zip", "tabelas por área de ponderação (Censo 2022)")
