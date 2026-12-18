@@ -71,17 +71,12 @@ Preencha os campos curtos assim:
 **Description** (copie e cole):
 
 ```
-The São Paulo Macrometropolis: São Paulo, Campinas, Sorocaba, São José dos Campos,
-the Santos coast (Baixada Santista) and Jundiaí, about 190 × 150 km and 29 million people.
+São Paulo and its whole Macrometropolis: 29 million people, from the city to Campinas,
+Sorocaba, Jundiaí, São José dos Campos and the Santos coast. Commutes built from real data,
+plus airports, universities, hospitals and the Tietê and Barra Funda bus terminals.
+Can your metro keep up?
 
-- Commuters from the 2022 Brazilian Census (IBGE): municipal counts of people who work
-  away from home, spread over every census tract by its working-age population
-- Jobs from official municipal totals (CEMPRE/IBGE), placed using 2022 CNEFE work
-  addresses and building floor area
-- Airports: GRU, Congonhas, Viracopos and Campo de Marte, with demand scaled by annual passengers
-- Sea, rivers, reservoirs and lakes with gradual water depth; buried streams removed
-
-Map data © OpenStreetMap contributors (ODbL). Census, CNEFE and CEMPRE data: IBGE.
+Map data © OpenStreetMap contributors (ODbL).
 ```
 
 **Methodology** (copie e cole):

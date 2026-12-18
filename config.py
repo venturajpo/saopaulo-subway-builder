@@ -15,14 +15,18 @@ AREAS = {
         "code": "SAO", "name": "São Paulo (Macrometrópole)",
         "bbox": (-47.62, -24.06, -45.75, -22.70),
         "min_zoom": 8,
-        "desc": "Macrometrópole Paulista: São Paulo, Campinas, Sorocaba, São José dos Campos, "
-                "Baixada Santista e Jundiaí.",
+        "desc": "São Paulo e toda a Macrometrópole: 29 milhões de pessoas, da capital a Campinas, "
+                "Sorocaba, Jundiaí, São José dos Campos e Baixada Santista. Trajetos casa–trabalho "
+                "baseados em dados reais, com aeroportos, universidades, hospitais e rodoviárias "
+                "como Tietê e Barra Funda. Ligue tudo isso sobre trilhos.",
     },
     "rmsp_jundiai": {
         "code": "SAOJ", "name": "São Paulo + Jundiaí",
         "bbox": (-47.08, -23.85, -46.15, -23.08),
         "min_zoom": 9,
-        "desc": "Região Metropolitana de São Paulo e Jundiaí.",
+        "desc": "A Grande São Paulo e Jundiaí, com trajetos casa–trabalho baseados em dados reais, "
+                "aeroportos, universidades, hospitais e rodoviárias como Tietê e Barra Funda. "
+                "Ligue tudo isso sobre trilhos.",
     },
 }
 _A = AREAS[AREA]
@@ -35,13 +39,7 @@ CREATOR = "joao"
 VERSION = "1.3.3"
 REGISTRY_ID = "sao-paulo-macrometropole"  # Map ID no registro do Railyard
 GAME_VERSION_RANGE = ">=1.8.0"            # versões do Subway Builder em que o mapa foi testado
-DESCRIPTION = (
-    _A["desc"] + " Trabalhadores por setor censitário do Censo 2022 (IBGE); empregos formais "
-    "da RAIS por CEP e atividade, nos endereços do CNEFE 2022 e prédios do OSM, com o uso do "
-    "solo das prefeituras de São Paulo (IPTU por quadra) e Santo André; viagens entre "
-    "municípios do Censo e, na Grande SP, da Pesquisa Origem e Destino 2023 do Metrô; universidades e escolas técnicas do INEP; hospitais do CNES; rodoviárias; ruas, "
-    "prédios e aeroportos do OpenStreetMap. Dados do mapa © colaboradores do OpenStreetMap (ODbL)."
-)
+DESCRIPTION = _A["desc"]  # texto curto que aparece no jogo; as fontes ficam no README
 
 # --- Área do mapa: [oeste, sul, leste, norte] em graus ------------------------
 BBOX = _A["bbox"]
