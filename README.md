@@ -15,7 +15,7 @@ install "São Paulo (Macrometrópole)" directly from the Railyard map browser.
 
 | In the game | Source |
 |---|---|
-| Commuters | 2022 Census sample results by weighting area (IBGE, table 10.1, published 2026): employed people who work away from home in each of the 1,235 weighting areas in the map (332 in the city of São Paulo), split among its census tracts by each tract's population aged 15–59 |
+| Commuters | 2022 Census sample results by weighting area (IBGE, table 10.1, published 2026): employed people who work away from home in each of the 1,235 weighting areas in the map (332 in the city of São Paulo), split among its census tracts by each tract's population aged 15–59. Inside each tract, commuters sit on its homes (CNEFE 2022 dwellings, one entry per housing unit, so apartment blocks weigh more); neighbouring tracts are grouped into demand points with weighted k-means inside each weighting area, so points follow neighbourhoods and are closer together where the city is denser, with no grid |
 | Jobs | Formal jobs: RAIS 2025 (Ministry of Labour), active employment links of every establishment by postcode (CEP) and activity (CNAE). Each CEP's jobs go to the CNEFE 2022 work addresses with that CEP, weighted by building floor area × how well the activity fits the building type (office, shop, factory, warehouse, school, health…). Jobs without a register (informal, outsourced staff working at the client, oversized head offices) follow the floor area of non-residential buildings. In the city of São Paulo the non-residential floor area and activity mix of every block come from the municipal property-tax register (GeoSampa, predominant land use 2021); in Santo André the activity type comes from the city's 2020 land-use map (SIGA). Municipal totals: the workers the census says arrive there (see Commutes) |
 | Commutes | Two steps. From each weighting area to each municipality: 2022 commuters and the 2022 share who stay in their own municipality (per weighting area), and the 2010 Census sample matrix (where people live × where they work) to split those who leave. Inside each block: gravity model with real car travel times on the OSM road network (São Paulo peak-hour speeds), calibrated to a 35-minute mean. In Greater São Paulo (RMSP) the Metrô **2023 Origin–Destination Survey** (28 thousand surveyed workers with home and workplace coordinates, 7.6 million people expanded) corrects both steps: it sets how those who leave their municipality split among the other RMSP municipalities, and where the survey shows more or fewer home→work trips between two areas than the gravity model, the model follows the survey |
 | Airports | GRU, CGH, Viracopos (VCP) and Campo de Marte: one demand point per passenger terminal, scaled by annual passengers like the official cities |
@@ -41,7 +41,7 @@ Buried or culverted streams (`tunnel=*`, negative `layer`, `covered=yes`) are le
   thousand CEPs).
 - 658 thousand student trips to 359 university addresses and 470 technical schools; 250 thousand
   trips to 567 hospitals (88 thousand beds); 35 thousand trips to 5 bus terminals.
-- 60,922 pops of 200 people, 15,680 demand points. Mean car trip 32 min, mean distance 14 km.
+- 60,787 pops of 200 people, 22,876 demand points (15,063 residential, 8,351 job, plus special demand). Mean car trip 32 min, mean distance 14 km.
 - 2.38 million buildings and 292 thousand road lines (1.5 million vertices).
 - Biggest job centres: Faria Lima/Itaim, Avenida Paulista, Vila Olímpia, Berrini, Centro
   (Sé/República), Congonhas and GRU airports.
@@ -99,6 +99,15 @@ goes into the building and water collision indexes.
 
 ## Changelog
 
+- **1.4.0**: Demand points without a grid. Until 1.3.x, tracts and work addresses were merged
+  into a fixed 600 m grid, which looked like a uniform checkerboard (in towns and the outskirts
+  almost every square had a single pop). Now each tract's commuters sit on its homes (CNEFE 2022
+  dwellings, 12.6 million housing units matched to their tract by location), and neighbouring
+  tracts are grouped with weighted k-means inside each weighting area (~800 commuters per
+  point; spread-out groups are split, so separate villages stay separate). Jobs are grouped the
+  same way from the work addresses of each municipality (~1,500 jobs per point). Points follow
+  neighbourhoods, are closer together where the city is denser, and parks, reservoirs and
+  industrial areas stay empty of homes. Same totals, flows and OD calibration.
 - **1.3.3**: Bus terminals as special demand: Tietê, Barra Funda, Jabaquara, Campinas and Sorocaba,
   with the most recent published boarding figures; 35 thousand trips/day from homes across the
   city (half of the boardings, as daily round trips). No fake residents: only trips from census

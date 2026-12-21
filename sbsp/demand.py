@@ -11,6 +11,10 @@
   fração de cada município que trabalha no próprio município (Censo 2022), e
   calibrado para um tempo médio de viagem (config.TARGET_MEAN_COMMUTE_MIN).
 - Aeroportos: pontos nos terminais do OSM, atraindo viagens de toda a região.
+- Pontos de demanda: os viajantes de cada setor ficam nos domicílios do CNEFE 2022 do setor
+  e os empregos nos endereços de trabalho; os dois são agrupados por município em células
+  que se dividem onde há mais gente (cluster_sites), e cada ponto fica no centro dos
+  domicílios e endereços do seu grupo.
 """
 import csv
 import io
@@ -193,6 +197,127 @@ def read_cnefe():
         frac[cd] = n_in / n_all if n_all else 0.0
     return (np.array(lon), np.array(lat), np.array(esp, dtype=np.int8), np.array(mun, dtype=np.int64), frac,
             np.array(cep, dtype=np.int64))
+
+
+def load_dwellings():
+    """Domicílios do CNEFE 2022 dentro do mapa (espécie 1 = particular, 2 = coletivo), juntados
+    por coordenada dentro de cada setor: {"setor": código, "lon", "lat", "n": domicílios}.
+    Um prédio de apartamentos aparece uma vez por unidade, então n já mede a densidade."""
+    cache = C.WORK / "cnefe_domicilios.npz"
+    if cache.exists():
+        d = np.load(cache)
+        return {k: d[k] for k in d.files}
+    x0, y0, x1, y1 = C.BBOX
+    cnt = defaultdict(int)
+    for zf in sorted((C.RAW / "cnefe").glob("*.zip")):
+        with zipfile.ZipFile(zf) as z:
+            name = next(n for n in z.namelist() if n.lower().endswith(".csv"))
+            with z.open(name) as fh:
+                rd = csv.reader(io.TextIOWrapper(fh, encoding="latin-1", newline=""), delimiter=";")
+                head = [h.strip().upper() for h in next(rd)]
+                ie, ila, ilo, ist = (head.index(k) for k in ("COD_ESPECIE", "LATITUDE", "LONGITUDE", "COD_SETOR"))
+                for r in rd:
+                    if r[ie] not in ("1", "2"):
+                        continue
+                    try:
+                        la, lo = float(r[ila].replace(",", ".")), float(r[ilo].replace(",", "."))
+                    except ValueError:
+                        continue
+                    if x0 <= lo <= x1 and y0 <= la <= y1:
+                        cnt[(r[ist].strip(), round(lo, 5), round(la, 5))] += 1
+    keys = list(cnt)
+    out = {"setor": np.array([k[0] for k in keys]), "lon": np.array([k[1] for k in keys]),
+           "lat": np.array([k[2] for k in keys]), "n": np.array([cnt[k] for k in keys], dtype=np.int32)}
+    np.savez(cache, **out)
+    log(f"CNEFE 2022: {out['n'].sum():,} domicílios em {len(keys):,} coordenadas dentro do mapa")
+    return out
+
+
+def dwelling_tracts(dw, setores):
+    """Setor (índice em setores) de cada coordenada de domicílio, pelo polígono em que ela cai.
+    O código de setor do CNEFE é da malha preliminar: só 75% batem com a malha final do Censo."""
+    rows, geoms, _ = read_gpkg(C.RAW / "SP_setores_CD2022.gpkg", ["CD_SETOR"], bbox=C.BBOX)
+    sidx = {str(r["CD_SETOR"]): i for i, r in enumerate(setores)}
+    g_set = np.array([sidx.get(str(r["CD_SETOR"]), -1) for r in rows])
+    pi, gi = shapely.STRtree(geoms).query(shapely.points(dw["lon"], dw["lat"]), predicate="within")
+    out = np.array([sidx.get(c[:15], -1) for c in dw["setor"]])  # fora de todo polígono: pelo código
+    out[pi] = g_set[gi]
+    return out
+
+
+def _wkmeans(X, w, k, rng, iters=30):
+    """k-means ponderado (k-means++ para começar). Devolve o grupo de cada linha de X."""
+    n = len(X)
+    if k >= n:
+        return np.arange(n)
+    if k <= 1:
+        return np.zeros(n, dtype=np.int64)
+    p = w / w.sum()
+    cent = [int(rng.choice(n, p=p))]
+    d2 = ((X - X[cent[0]]) ** 2).sum(1)
+    for _ in range(k - 1):
+        q = w * d2
+        if q.sum() <= 0:
+            break
+        c = int(rng.choice(n, p=q / q.sum()))
+        cent.append(c)
+        d2 = np.minimum(d2, ((X - X[c]) ** 2).sum(1))
+    Cm = X[cent].astype(float)
+    lab = np.zeros(n, dtype=np.int64)
+    for it in range(iters):
+        new = cKDTree(Cm).query(X)[1]
+        if it and np.array_equal(new, lab):
+            break
+        lab = new
+        W = np.bincount(lab, weights=w, minlength=len(Cm))
+        ok = W > 0
+        for d in range(2):
+            Cm[ok, d] = np.bincount(lab, weights=w * X[:, d], minlength=len(Cm))[ok] / W[ok]
+    return np.unique(lab, return_inverse=True)[1]
+
+
+def cluster_group(X, w, target, rng):
+    """Agrupa os locais de um município ou área de ponderação em pontos de demanda: k-means
+    ponderado com cerca de `target` pessoas por ponto, e depois divide em dois os grupos
+    espalhados demais (raio médio acima de POINT_MAX_RADIUS_M), como povoados separados.
+    Os locais são setores e pedaços de setor, que seguem as quadras: o resultado não forma grade."""
+    k = max(1, int(round(w.sum() / target)))
+    lab = _wkmeans(X, w, k, rng)
+    out = np.empty(len(X), dtype=np.int64)
+    stack = [np.nonzero(lab == g)[0] for g in range(int(lab.max()) + 1)]
+    nl = 0
+    while stack:
+        idx = stack.pop()
+        ww = w[idx]
+        c = (X[idx] * ww[:, None]).sum(0) / max(ww.sum(), 1e-9)
+        rad = np.sqrt((((X[idx] - c) ** 2).sum(1) * ww).sum() / max(ww.sum(), 1e-9))
+        if len(idx) > 1 and rad > C.POINT_MAX_RADIUS_M and ww.sum() > C.POINT_SPLIT_MIN_PEOPLE:
+            sub = _wkmeans(X[idx], ww + 1e-9, 2, rng)
+            stack += [idx[sub == 0], idx[sub == 1]]
+            continue
+        out[idx] = nl
+        nl += 1
+    return out
+
+
+def cluster_sites(xy, w, group, target, rng):
+    """cluster_group em cada grupo; devolve um rótulo global (0..n-1) para cada local."""
+    lab = np.empty(len(w), dtype=np.int64)
+    order = np.argsort(group, kind="stable")
+    g_sorted = group[order]
+    cuts = np.flatnonzero(np.diff(g_sorted)) + 1
+    nl = 0
+    for idx in np.split(order, cuts):
+        sub = cluster_group(xy[idx], w[idx], target, rng)
+        lab[idx] = nl + sub
+        nl += int(sub.max()) + 1
+    return lab
+
+
+def aggregate(keys, cols):
+    """Soma as colunas por chave; devolve (chaves únicas, índice de cada linha, somas)."""
+    uk, inv = np.unique(keys, return_inverse=True)
+    return uk, inv, [np.bincount(inv, weights=c, minlength=len(uk)) for c in cols]
 
 
 def load_cempre():
@@ -823,44 +948,79 @@ def run():
     air_jobs = sum(a["jobs"] for a in airports)
     log(f"viagens diárias: {N:,.0f} ({N / total_pop:.0%} de {total_pop:,.0f}); aeroportos {air_jobs:,.0f}")
 
-    # ---- pontos de demanda: grade de POINT_GRID_M metros
-    def cell(xy, size):
-        x, y = proj.fwd(xy[:, 0], xy[:, 1])
-        return np.floor(x / size).astype(np.int64), np.floor(y / size).astype(np.int64)
-
-    acc = defaultdict(lambda: np.zeros(6))  # res, RAIS, resto (forma), sum(w*lon), sum(w*lat), sum(w)
-    cmun = defaultdict(lambda: defaultdict(float))  # peso de cada município na célula
-    cap = defaultdict(lambda: defaultdict(float))   # viajantes de cada área de ponderação na célula
-    rcx, rcy = cell(sxy, C.POINT_GRID_M)
-    jcx, jcy = cell(jxy, C.POINT_GRID_M)
-    rshare = scom / scom.sum()
-    jshare = 0.5 * jr / jr.sum() + 0.5 * jc / jc.sum()
-    for cx, cy, (lo, la), p, s, m, ap in zip(rcx, rcy, sxy, scom, rshare, smun, sap):
-        a = acc[(cx, cy)]; a[0] += p; a[3] += s * lo; a[4] += s * la; a[5] += s
-        cmun[(cx, cy)][m] += s
-        cap[(cx, cy)][ap if ap >= 0 else -m] += p  # sem área: o município faz as vezes de área
-    # os empregos ficam separados por município dentro de cada célula: o peso de forma (jc)
-    # é normalizado em cada município e só vira número de empregos com o fator do próprio
-    # município (uma célula ou zona na divisa mistura endereços de dois municípios)
-    cjob = defaultdict(lambda: defaultdict(lambda: np.zeros(2)))  # célula → município → [RAIS, forma]
-    for cx, cy, (lo, la), r_, c_, s, m in zip(jcx, jcy, jxy, jr, jc, jshare, jmun):
-        a = acc[(cx, cy)]; a[1] += r_; a[2] += c_; a[3] += s * lo; a[4] += s * la; a[5] += s
-        cmun[(cx, cy)][m] += s
-        cjob[(cx, cy)][m] += (r_, c_)
-    keys = list(acc)
-    arr = np.array([acc[k] for k in keys])
-    P_mun = [max(cmun[k].items(), key=lambda kv: kv[1])[0] for k in keys]
-    P_ap = [max(cap[k].items(), key=lambda kv: kv[1])[0] if k in cap else 0 for k in keys]
-    P_res = arr[:, 0]
-    # pares (ponto, município, RAIS, forma)
-    jp, jm, jr_p, jc_p = [], [], [], []
-    for i, k in enumerate(keys):
-        for m, (r_, c_) in cjob[k].items():
-            jp.append(i); jm.append(m); jr_p.append(r_); jc_p.append(c_)
-    jp, jm, jr_p, jc_p = np.array(jp, dtype=int), np.array(jm, dtype=np.int64), np.array(jr_p), np.array(jc_p)
-    P_job = np.bincount(jp, weights=jr_p + jc_p * np.array([pool.get(m, 0.0) for m in jm]), minlength=len(keys))
-    P_lon, P_lat = arr[:, 3] / arr[:, 5], arr[:, 4] / arr[:, 5]
-    P_id = [f"{C.CODE}_{k[0]}_{k[1]}" for k in keys]
+    # ---- pontos de demanda: moradores nos domicílios do CNEFE, empregos nos endereços de
+    # trabalho, agrupados por município numa quadtree (cluster_sites)
+    dw = load_dwellings()
+    d_set = dwelling_tracts(dw, setores)
+    ok = d_set >= 0
+    d_set, d_n = d_set[ok], dw["n"][ok].astype(float)
+    d_xy = np.column_stack([dw["lon"][ok], dw["lat"][ok]])
+    n_dw = np.bincount(d_set, weights=d_n, minlength=len(setores))
+    no_dw = np.nonzero(n_dw == 0)[0]  # setor sem domicílio no CNEFE: fica no ponto do setor
+    r_set = np.concatenate([d_set, no_dw])
+    r_xy = np.vstack([d_xy, sxy[no_dw]])
+    r_w = np.concatenate([d_n / n_dw[d_set], np.ones(len(no_dw))])
+    r_com = scom[r_set] * r_w
+    log(f"moradores: {d_n.sum():,.0f} domicílios do CNEFE em {len(setores) - len(no_dw):,} setores; "
+        f"{len(no_dw):,} setores sem domicílio ({scom[no_dw].sum() / scom.sum():.2%} dos viajantes) "
+        f"ficam no ponto do setor")
+    j_people = jr + jc * np.array([pool.get(m, 0.0) for m in jmun])
+    r_ap = np.where(sap[r_set] >= 0, sap[r_set], -smun[r_set])  # sem área: o município
+    # moradores: pedaços de setor (setor × célula de POINT_SAMPLE_M), agrupados em cada área
+    # de ponderação; empregos: endereços (município × célula menor), agrupados em cada município
+    rxm = np.column_stack(proj.fwd(r_xy[:, 0], r_xy[:, 1]))
+    cx = np.floor(rxm[:, 0] / C.POINT_SAMPLE_M).astype(np.int64) + (1 << 15)
+    cy = np.floor(rxm[:, 1] / C.POINT_SAMPLE_M).astype(np.int64) + (1 << 15)
+    _, rinv, (rw, rx, ry, rlo, rla) = aggregate((r_set.astype(np.int64) << 34) | (cx << 17) | cy,
+                                                [r_com, r_com * rxm[:, 0], r_com * rxm[:, 1],
+                                                 r_com * r_xy[:, 0], r_com * r_xy[:, 1]])
+    keep_r = rw > 0
+    s_ap = np.zeros(len(rw), dtype=np.int64); s_ap[rinv] = r_ap
+    s_mun = np.zeros(len(rw), dtype=np.int64); s_mun[rinv] = smun[r_set]
+    rw, s_ap, s_mun = rw[keep_r], s_ap[keep_r], s_mun[keep_r]
+    rX = np.column_stack([rx[keep_r], ry[keep_r]]) / rw[:, None]
+    rL = np.column_stack([rlo[keep_r], rla[keep_r]]) / rw[:, None]
+    rlab = cluster_sites(rX, rw, s_ap, C.POINT_RES_TARGET, rng)
+    nres = int(rlab.max()) + 1
+    jxm = np.column_stack(proj.fwd(jxy[:, 0], jxy[:, 1]))
+    cx = np.floor(jxm[:, 0] / C.POINT_JOB_SAMPLE_M).astype(np.int64) + (1 << 15)
+    cy = np.floor(jxm[:, 1] / C.POINT_JOB_SAMPLE_M).astype(np.int64) + (1 << 15)
+    jw0 = j_people + 1e-9
+    jkeys = (jmun.astype(np.int64) << 34) | (cx << 17) | cy
+    _, jinv, (jw, jx_, jy_, jlo, jla, jrs, jcs) = aggregate(jkeys, [jw0, jw0 * jxm[:, 0], jw0 * jxm[:, 1],
+                                                                  jw0 * jxy[:, 0], jw0 * jxy[:, 1], jr, jc])
+    j_mun = np.zeros(len(jw), dtype=np.int64); j_mun[jinv] = jmun
+    jX = np.column_stack([jx_, jy_]) / jw[:, None]
+    jL = np.column_stack([jlo, jla]) / jw[:, None]
+    jlab = cluster_sites(jX, jw, j_mun, C.POINT_JOB_TARGET, rng)
+    njob = int(jlab.max()) + 1
+    nk = nres + njob
+    log(f"pontos: {nres:,} de moradores (de {len(rw):,} pedaços de setor), {njob:,} de empregos "
+        f"(de {len(jw):,} células de endereços)")
+    P_res = np.concatenate([np.bincount(rlab, weights=rw, minlength=nres), np.zeros(njob)])
+    P_lon = np.concatenate([np.bincount(rlab, weights=rw * rL[:, 0], minlength=nres),
+                            np.bincount(jlab, weights=jw * jL[:, 0], minlength=njob)])
+    P_lat = np.concatenate([np.bincount(rlab, weights=rw * rL[:, 1], minlength=nres),
+                            np.bincount(jlab, weights=jw * jL[:, 1], minlength=njob)])
+    wsum = np.concatenate([np.bincount(rlab, weights=rw, minlength=nres), np.bincount(jlab, weights=jw, minlength=njob)])
+    P_lon, P_lat = P_lon / wsum, P_lat / wsum
+    P_mun = [0] * nk
+    for k_, m in zip(rlab, s_mun):
+        P_mun[k_] = int(m)
+    for k_, m in zip(jlab, j_mun):
+        P_mun[nres + k_] = int(m)
+    P_ap = [0] * nk
+    for k_, a in zip(rlab, s_ap):
+        P_ap[k_] = int(a)
+    # pares (ponto, município, RAIS, forma): cada ponto de emprego tem um município só
+    jp = np.arange(nres, nk)
+    jm = np.array(P_mun[nres:], dtype=np.int64)
+    jr_p = np.bincount(jlab, weights=jrs, minlength=njob)
+    jc_p = np.bincount(jlab, weights=jcs, minlength=njob)
+    P_job = np.zeros(nk)
+    P_job[nres:] = jr_p + jc_p * np.array([pool.get(m, 0.0) for m in jm])
+    P_id = [f"{C.CODE}_{k_}" for k_ in range(nk)]
+    keys = P_id
     # aeroportos entram como pontos próprios
     n_regular = len(keys)
     for a in airports:
@@ -888,7 +1048,7 @@ def run():
     # escala: moradores → viajantes; peso de emprego → empregos
     P_res = P_res / P_res.sum() * N
     P_job = np.where(is_air, air_jobs_arr, np.where(is_spec, spec_arr, P_job / P_job.sum() * (N - air_jobs)))
-    log(f"{len(P_id)} pontos de demanda (células de {C.POINT_GRID_M} m)")
+    log(f"{len(P_id)} pontos de demanda ({n_regular} de moradores/empregos)")
 
     # ---- malha viária e zonas
     roads = Roads(osm, proj)

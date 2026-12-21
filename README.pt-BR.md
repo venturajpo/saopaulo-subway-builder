@@ -10,7 +10,7 @@ importa. O resultado é um `.zip` em `output/`.
 
 | No jogo | Fonte |
 |---|---|
-| Quem viaja de cada ponto | Censo 2022, resultados da amostra por área de ponderação (IBGE, tabela 10.1, publicada em 2026): ocupados que trabalham fora de casa em cada uma das 1.235 áreas do mapa (332 na capital), repartidos entre os setores censitários pela população de 15 a 59 anos de cada setor |
+| Quem viaja de cada ponto | Censo 2022, resultados da amostra por área de ponderação (IBGE, tabela 10.1, publicada em 2026): ocupados que trabalham fora de casa em cada uma das 1.235 áreas do mapa (332 na capital), repartidos entre os setores censitários pela população de 15 a 59 anos de cada setor. Dentro do setor, os viajantes ficam nos domicílios do CNEFE 2022 (uma entrada por moradia, então prédios pesam mais); setores vizinhos são agrupados em pontos por k-means ponderado dentro de cada área de ponderação, então os pontos seguem os bairros, ficam mais juntos onde a cidade é mais densa e não formam grade |
 | Empregos de cada ponto | Empregos formais: RAIS 2025 (Ministério do Trabalho), vínculos ativos de cada estabelecimento por CEP e atividade (CNAE). Os empregos de cada CEP vão para os endereços de trabalho do CNEFE 2022 daquele CEP, pesados pela área construída do prédio × a afinidade entre a atividade e o tipo do prédio (escritório, comércio, indústria, depósito, escola, saúde…). Empregos sem registro (informais, terceirizados no cliente, sedes enormes) seguem a área construída dos prédios não residenciais. Na capital, a área construída não residencial e a mistura de atividades de cada quadra vêm do cadastro do IPTU (GeoSampa, uso predominante 2021); em Santo André, o tipo de atividade vem do mapa de uso do solo de 2020 (SIGA). Total de cada município: os trabalhadores que o Censo diz que chegam lá |
 | Quem vai de onde para onde | Em duas etapas. De cada área de ponderação para cada município: viajantes e fração que fica no próprio município do Censo 2022 (por área), e a matriz da amostra do Censo 2010 (onde mora × onde trabalha) para dividir quem sai. Dentro de cada bloco: modelo gravitacional com tempo de carro real na malha do OSM (velocidades de pico de SP), calibrado para 35 min de média Na Grande São Paulo (RMSP), a **Pesquisa Origem e Destino 2023 do Metrô** (28 mil trabalhadores entrevistados com a coordenada de casa e do trabalho, 7,6 milhões de pessoas na expansão) corrige as duas etapas: decide como quem sai do município se divide entre os outros municípios da RMSP e, onde a pesquisa mostra mais ou menos viagens casa → trabalho entre duas regiões do que o gravitacional, o modelo segue a pesquisa |
 | Universidades | Censo da Educação Superior 2025 (INEP): matrículas presenciais de graduação de cada campus, localizado pelo CEP e número via CNEFE. 0,6 viagem por aluno por dia |
@@ -61,6 +61,16 @@ Dá para rodar uma etapa de cada vez: `download`, `osm`, `costa`, `profundidade`
 
 ## Versões
 
+- **1.4.0**: Pontos de demanda sem grade. Até a 1.3.x, setores e endereços de trabalho eram
+  juntados numa grade fixa de 600 m, que no jogo parecia um quadriculado uniforme (nas cidades
+  menores e na periferia quase todo quadrado tinha 1 pop só). Agora os viajantes de cada setor
+  ficam nos seus domicílios (CNEFE 2022, 12,6 milhões de moradias ligadas ao setor pela
+  localização), e setores vizinhos são agrupados por k-means ponderado dentro de cada área de
+  ponderação (~800 viajantes por ponto; grupos espalhados demais são divididos, então povoados
+  separados continuam separados). Os empregos são agrupados do mesmo jeito a partir dos
+  endereços de trabalho de cada município (~1.500 empregos por ponto). Os pontos seguem os
+  bairros, ficam mais juntos onde a cidade é mais densa, e parques, represas e áreas
+  industriais ficam sem moradores. Mesmos totais, fluxos e calibração com a Pesquisa OD.
 - **1.3.3**: Rodoviárias como demanda especial: Tietê, Barra Funda, Jabaquara, Campinas e Sorocaba,
   com os números de embarques publicados mais recentes; 35 mil viagens/dia saindo das casas da
   cidade toda (metade dos embarques, como ida e volta diária). Nenhum morador inventado: só
@@ -121,7 +131,7 @@ Dá para rodar uma etapa de cada vez: `download`, `osm`, `costa`, `profundidade`
 - **1.0.1**: o mar agora aparece (Baixada Santista e Litoral Norte).
 - **1.0.0**: primeira versão.
 
-## Resultado da versão 1.3.3
+## Resultado da versão 1.4.0
 
 - 29,3 milhões de moradores (Censo 2022); a capital tem 11.451.999, igual ao IBGE.
 - 11,2 milhões de viagens diárias ao trabalho (38% dos moradores). Na capital são 4,25 milhões,
@@ -133,7 +143,7 @@ Dá para rodar uma etapa de cada vez: `download`, `osm`, `costa`, `profundidade`
   vínculos formais em 85 mil CEPs).
 - 658 mil viagens de alunos para 359 endereços de universidades e 470 escolas técnicas; 250 mil
   viagens para 567 hospitais (88 mil leitos); 35 mil viagens para 5 rodoviárias.
-- 60.922 pops de 200 pessoas, 15.680 pontos. Tempo médio de carro 32 min, distância média 14 km.
+- 60.787 pops de 200 pessoas, 22.876 pontos (15.063 de moradia, 8.351 de emprego, mais a demanda especial). Tempo médio de carro 32 min, distância média 14 km.
 - 2,38 milhões de prédios e 292 mil linhas de rua com 1,5 milhão de pontos.
 - Maiores polos de emprego: Faria Lima/Itaim, Paulista, Vila Olímpia, Berrini, Centro
   (Sé/República) e os aeroportos de Congonhas e GRU.

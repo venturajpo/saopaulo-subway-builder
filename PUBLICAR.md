@@ -19,8 +19,8 @@ formulário.
 ## 2. Criar a Release com o mapa
 
 1. No repositório, vá em **Releases → Draft a new release**.
-2. Em **Tag**, escreva `v1.3.3`. Ela tem que ser igual à `VERSION` do `config.py`.
-3. Em **Title**, escreva `São Paulo (Macrometrópole) 1.3.3`.
+2. Em **Tag**, escreva `v1.4.0`. Ela tem que ser igual à `VERSION` do `config.py`.
+3. Em **Title**, escreva `São Paulo (Macrometrópole) 1.4.0`.
 4. Na descrição, cole este texto:
 
    ```
@@ -32,7 +32,7 @@ formulário.
    ```
 5. Arraste para a área de anexos **dois arquivos**, que ficam em `output/`:
    - `manifest.json`: o registro recusa a Release sem ele;
-   - `SAO-sao-paulo-1.3.3.zip`, que tem 439 MB.
+   - `SAO-sao-paulo-1.4.0.zip`, que tem 439 MB.
 
    Espere o upload terminar antes de publicar.
 6. Clique em **Publish release**.
@@ -85,7 +85,8 @@ Map data © OpenStreetMap contributors (ODbL).
 Commuters: in each municipality, the employed people who work away from home
 (2022 Census, SIDRA table 10329) are split among its census tracts by each tract's
 population aged 15–59 (2022 Census). 11.2 million daily commuters, 38% of residents.
-Tracts are aggregated into a 600 m grid of demand points.
+Commuters sit on each tract's CNEFE 2022 dwellings; neighbouring tracts are grouped
+into demand points with weighted k-means (no grid).
 
 Jobs: each municipality's total employed persons comes from CEMPRE (IBGE, SIDRA table 6450).
 Inside each municipality, jobs are distributed over the 2022 CNEFE non-residential
@@ -117,9 +118,9 @@ Marque as duas caixas dos termos e clique em **Create**.
 - Um mantenedor confere as respostas e aprova o mapa. Como já existe um mapa do
   Rio, o Brasil tem um "piso de qualidade", e o mantenedor pode pedir ajustes.
 
-## 6. Atualizar o registro e o questionário (versão 1.3.3)
+## 6. Atualizar o registro e o questionário (versão 1.4.0)
 
-A 1.2.0 mudou empregos, viajantes e viagens, a 1.3.0 mudou a distribuição dos empregos, a 1.3.1 trouxe a Pesquisa OD 2023 do Metrô, a 1.3.2 os hospitais e a 1.3.3 as rodoviárias. Depois de publicar a Release `v1.3.3`:
+A 1.2.0 mudou empregos, viajantes e viagens, a 1.3.0 mudou a distribuição dos empregos, a 1.3.1 trouxe a Pesquisa OD 2023 do Metrô, a 1.3.2 os hospitais, a 1.3.3 as rodoviárias e a 1.4.0 os pontos de demanda sem grade. Depois de publicar a Release `v1.4.0`:
 
 **Issue de publicação** (https://github.com/Subway-Builder-Modded/registry/issues/16499):
 clique em **…** → **Edit**, marque também **schools**, **universities** e **hospitals** em *Special
@@ -168,11 +169,11 @@ https://download.geofabrik.de/south-america/brazil/sudeste-latest.osm.pbf
 **Methodology** (substitua tudo):
 
 ```
-UPDATE FOR VERSION 1.3.3 — Metrô 2023 Origin–Destination Survey in Greater São Paulo (1.3.1); municipal land use for jobs (1.3.0); hospitals (1.3.2) and bus terminals (1.3.3) as special demand.
+UPDATE FOR VERSION 1.4.0 — demand points placed on CNEFE dwellings and grouped by weighted k-means instead of a 600 m grid (1.4.0); Metrô 2023 Origin–Destination Survey in Greater São Paulo (1.3.1); municipal land use for jobs (1.3.0); hospitals (1.3.2) and bus terminals (1.3.3) as special demand.
 
-Pipeline: open-source Python generator (https://github.com/venturajpo/saopaulo-subway-builder, release v1.3.3). Map area: São Paulo Macrometropolis bbox (-47.62,-24.06,-45.75,-22.70), 29.3 M residents in 123 municipalities.
+Pipeline: open-source Python generator (https://github.com/venturajpo/saopaulo-subway-builder, release v1.4.0). Map area: São Paulo Macrometropolis bbox (-47.62,-24.06,-45.75,-22.70), 29.3 M residents in 123 municipalities.
 
-RESIDENTS (commuters) — Magnitude: 2022 Census sample results by weighting area (área de ponderação), table 10.1 published by IBGE in 2026: employed persons aged 10+ who work away from home ("Município de residência - fora do domicílio" + "Outro município"), for each of the 1,235 weighting areas covering the map (332 in the city of São Paulo; e.g. the city sums to 4.25 M, matching the municipal table 10329). Fine-scale shape: measured population aged 15–59 of every census tract (2022 Census "Agregados por setores — demografia", V01034–V01039); each tract gets its weighting area's commuters × its share of the area's 15–59 population (area totals include tracts outside the map). Tracts with suppressed age cells (0.7% of the population) use the municipal 15–59 share. Result: 11.2 M commuters, 38% of residents. Tracts are merged into a 600 m grid of demand points (rendering density only). So: measured employed residents at weighting-area grain, spread to tracts by measured working-age counts — not measured employed residents per tract.
+RESIDENTS (commuters) — Magnitude: 2022 Census sample results by weighting area (área de ponderação), table 10.1 published by IBGE in 2026: employed persons aged 10+ who work away from home ("Município de residência - fora do domicílio" + "Outro município"), for each of the 1,235 weighting areas covering the map (332 in the city of São Paulo; e.g. the city sums to 4.25 M, matching the municipal table 10329). Fine-scale shape: measured population aged 15–59 of every census tract (2022 Census "Agregados por setores — demografia", V01034–V01039); each tract gets its weighting area's commuters × its share of the area's 15–59 population (area totals include tracts outside the map). Tracts with suppressed age cells (0.7% of the population) use the municipal 15–59 share. Result: 11.2 M commuters, 38% of residents. Placement (1.4.0): inside each tract, commuters are spread over its CNEFE 2022 dwellings (12.6 M housing units, one entry per unit, matched to the final 2022 tract polygons by location; 0.65% of commuters are in tracts with no dwelling and stay at the tract's interior point). Tract pieces (tract × 300 m cell) are grouped into demand points with weighted k-means inside each weighting area (~800 commuters per point; groups with a weighted radius above 900 m are split), and work addresses likewise inside each municipality (~1,500 jobs per point). This only sets where points are drawn: totals per tract and weighting area are unchanged. So: measured employed residents at weighting-area grain, spread to tracts by measured working-age counts — not measured employed residents per tract.
 
 JOBS — Formal jobs: RAIS 2025 establishment microdata (Ministry of Labour), active employment links on 31 Dec by establishment, with CEP (postcode) and CNAE class: 11.9 M links in the map's municipalities, 85 k CEPs. Links are counted at the declared establishment address. Two exceptions go to a municipal pool instead of a single CEP (15% of links): outsourced staff who work at the client (CNAE 78 temporary labour, 80 security, 81 cleaning/facilities) and oversized head-office registrations (public administration above 2,000 links at one address, any establishment above 10,000). Placement: each CEP × activity group goes to the CNEFE 2022 non-residential addresses with that CEP (81% of links), weighted by the OSM building's floor area × non-residential share × a generic affinity between activity group (office, retail, industry, warehouse/logistics, education, health, religious, agriculture; from the CNAE division) and building type (from the OSM building tag, CNEFE species inside the building, OSM industrial/commercial landuse, or size: large low footprints = industry, towers with mostly non-residential addresses = office; 19% of work addresses get a type, the rest are neutral). CEPs with no CNEFE work address go to the CEP centroid (4%) or the 5-digit CEP region (14%). The affinity weights are generic rules of thumb, not calibrated to São Paulo. Municipal totals are reconciled to the census flows below (workers arriving in each municipality: 11.1 M), because RAIS counts at the declared address (São Paulo city: 5.48 M in RAIS → 4.96 M by census flows); RAIS covers 94% of the census total and the remainder (informal work) follows the floor area of non-residential buildings. Municipal land use (1.3.0): in the city of São Paulo, the work addresses of each fiscal block share the block's non-residential built area from the property-tax register (GeoSampa "Uso do Solo Predominante 2021", 53,695 blocks, 274 M m²; Uso H classes: commerce/services horizontal and vertical, industry, warehouses, schools, special uses, collective uses, garages), and the block's activity mix sets the activity–building affinity where the building has no type of its own (152 k work addresses). In Santo André, the 2020 municipal land-use map (SIGA: residential, commerce/services, industrial, institutional, mixed, infrastructure) sets the activity type. No other city hall in the map publishes land use as open data. Each address's informal-job weight is converted to jobs with its own municipality's factor (1.2.x mixed municipalities in border zones, inflating jobs along municipal borders).
 
@@ -184,7 +185,7 @@ Workers commuting to municipalities outside the map are redistributed inside it.
 
 SPECIAL DEMAND (unscored) — Airports GRU, CGH, VCP and Campo de Marte by annual passengers. Universities: INEP Higher Education Census 2025, in-person undergraduate enrolments per campus, located by CEP and number through CNEFE. Technical schools (ETEC, IF, SENAI, SENAC…): INEP School Census 2025, in-person vocational enrolments per school, matched by name to CNEFE education addresses in their district (60%) or placed at the district centre. 0.6 trips per student per day; 658 k student trips. Hospitals (1.3.2): CNES October 2026 (Ministry of Health), hospital unit types 05/07/15/62 with existing beds, at CNES coordinates (CEP and number via CNEFE when the coordinates fall outside the facility's municipality); 567 hospitals, 88 k beds, 3 arrivals per bed per day (outpatients, emergency, visitors; staff are in the jobs), 250 k trips with a 30-minute decay from residents. Bus terminals (1.3.3): Tietê, Barra Funda, Jabaquara, Campinas and Sorocaba at their OSM positions, with the most recent published boarding figures (no official per-terminal statistics exist; figures 2003–2025, sources listed in config.py BUS_TERMINALS); half of the boardings are residents leaving from home, as daily round trips from census homes with a 45-minute decay (35 k trips). No synthetic residents or long-distance flows are added.
 
-Vintages: residents 2022, commuting 2022 (municipal pairs 2010; RMSP pairs and zone flows from the 2023 OD survey), jobs 2025 (RAIS), addresses 2022, students 2025, OSM December 2026.
+Vintages: residents 2022 (dwellings: CNEFE 2022), commuting 2022 (municipal pairs 2010; RMSP pairs and zone flows from the 2023 OD survey), jobs 2025 (RAIS), addresses 2022, students 2025, OSM December 2026.
 ```
 
 Salve e comente `revalidate` na issue para o robô recalcular a nota.
@@ -194,9 +195,9 @@ por causa da Pesquisa OD 2023 na Grande SP) e a Methodology e os Data Source Lin
 
 ## Para lançar uma atualização
 
-1. Mude `VERSION` em `config.py`, por exemplo para `1.3.4`.
+1. Mude `VERSION` em `config.py`, por exemplo para `1.4.1`.
 2. Rode `.venv/bin/python run.py pacote`, ou as etapas que mudaram.
 3. Faça commit e push.
-4. Crie uma Release nova com a tag `v1.3.4` e anexe o zip novo e o `manifest.json`.
+4. Crie uma Release nova com a tag `v1.4.1` e anexe o zip novo e o `manifest.json`.
 
 O Railyard avisa quem já tem o mapa instalado.

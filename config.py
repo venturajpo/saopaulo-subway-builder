@@ -36,7 +36,7 @@ CODE = _A["code"]       # código da cidade no jogo (2 a 4 letras maiúsculas)
 NAME = _A["name"]
 COUNTRY = "BR"
 CREATOR = "joao"
-VERSION = "1.3.3"
+VERSION = "1.4.0"
 REGISTRY_ID = "sao-paulo-macrometropole"  # Map ID no registro do Railyard
 GAME_VERSION_RANGE = ">=1.8.0"            # versões do Subway Builder em que o mapa foi testado
 DESCRIPTION = _A["desc"]  # texto curto que aparece no jogo; as fontes ficam no README
@@ -55,7 +55,16 @@ MIN_ZOOM = _A["min_zoom"]
 COMMUTE_RATE = 0.40
 WORKING_AGE_COLS = ("V01034", "V01035", "V01036", "V01037", "V01038", "V01039")  # 15 a 59 anos
 POP_SIZE = 200              # pessoas por "pop" (o jogo usa sempre 200)
-POINT_GRID_M = 600          # tamanho da célula que agrupa setores em pontos de demanda
+# Pontos de demanda: os viajantes de cada setor ficam nos domicílios do CNEFE do setor; setores
+# (e pedaços de setores grandes) são agrupados por k-means ponderado dentro de cada área de
+# ponderação, e os endereços de trabalho dentro de cada município. Os setores seguem as
+# quadras, então os pontos não formam grade: ficam mais juntos onde a cidade é mais densa.
+POINT_SAMPLE_M = 300          # setores maiores que isso são cortados em pedaços deste tamanho
+POINT_JOB_SAMPLE_M = 150      # endereços de trabalho são somados em células deste tamanho
+POINT_RES_TARGET = 800        # viajantes por ponto de moradia (em média)
+POINT_JOB_TARGET = 1500       # empregos por ponto de emprego (em média)
+POINT_MAX_RADIUS_M = 900      # grupo mais espalhado que isso é dividido em dois...
+POINT_SPLIT_MIN_PEOPLE = 150  # ...se tiver mais gente que isso (povoados separados)
 ZONE_GRID_M = 2500          # células maiores usadas no modelo de viagens
 TARGET_MEAN_COMMUTE_MIN = 35  # tempo médio de carro casa→trabalho que o modelo calibra
 RANDOM_SEED = 42
