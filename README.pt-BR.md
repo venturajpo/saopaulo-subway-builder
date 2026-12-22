@@ -71,6 +71,11 @@ Dá para rodar uma etapa de cada vez: `download`, `osm`, `costa`, `profundidade`
   endereços de trabalho de cada município (~1.500 empregos por ponto). Os pontos seguem os
   bairros, ficam mais juntos onde a cidade é mais densa, e parques, represas e áreas
   industriais ficam sem moradores. Mesmos totais, fluxos e calibração com a Pesquisa OD.
+  Correções no mapa: áreas de proteção ambiental onde mora gente (APAs, como a APA Jundiaí, que
+  cobre a cidade inteira de Jundiaí, e a APA Sistema Cantareira) não aparecem mais como parque;
+  só as de proteção integral (parques estaduais, estações ecológicas etc.) e as florestas
+  nacionais. Universidades e áreas comerciais não se sobrepõem mais aos parques nem umas às
+  outras (campus com gramado mapeado como parque piscava).
 - **1.3.3**: Rodoviárias como demanda especial: Tietê, Barra Funda, Jabaquara, Campinas e Sorocaba,
   com os números de embarques publicados mais recentes; 35 mil viagens/dia saindo das casas da
   cidade toda (metade dos embarques, como ida e volta diária). Nenhum morador inventado: só

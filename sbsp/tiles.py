@@ -78,7 +78,6 @@ def prepare():
     water = geom_to_merc(water_lonlat(osm, bpolys_ll))
     water_parts = shapely.get_parts(water)
     L["water"] = Layer(list(water_parts), [{} for _ in water_parts])
-    water_tree = shapely.STRtree(water_parts)
 
     def minus(geoms, cut_parts, label, what):
         """Recorta `cut_parts` de cima de `geoms`: o jogo desenha parques, aeroportos e
@@ -119,20 +118,22 @@ def prepare():
     L["landuse"] = Layer(np.concatenate([parks, aer]),
                          [{"kind": "park"} for _ in parks] + [{"kind": "aerodrome"} for _ in aer])
 
-    kinds = [k for k, _ in osm["commercial"]]
-    com = shapely.make_valid(shapely.from_wkb([g for _, g in osm["commercial"]]))
-    com = shapely.intersection(com, clipbox)
-    ok = ~shapely.is_empty(com)
-    com, kinds = geom_to_merc(com[ok]), [k for k, o in zip(kinds, ok) if o]
-    gi, wi = water_tree.query(com, predicate="intersects")
-    for i in np.unique(gi):
-        com[i] = shapely.make_valid(shapely.difference(com[i], shapely.union_all(water_parts[wi[gi == i]])))
-    gi, ai = shapely.STRtree(aer).query(com, predicate="intersects")
-    for i in np.unique(gi):
-        com[i] = shapely.make_valid(shapely.difference(com[i], shapely.union_all(aer[ai[gi == i]])))
-    keep = ~shapely.is_empty(com) & (shapely.area(com) > 1.0)
-    com, kinds = com[keep], [k for k, o in zip(kinds, keep) if o]
-    carea = shapely.area(com) * cos2
+    # universidades e áreas comerciais: sem sobrepor água, aeroportos, parques nem umas às
+    # outras (campus com gramado mapeado como parque piscava no jogo). Polígonos do mesmo
+    # tipo que se tocam viram um só; a universidade fica por cima da área comercial.
+    com, kinds, above = [], [], np.array([], dtype=object)
+    for kind in ("college", "commercial"):
+        g = polys([w for k, w in osm["commercial"] if k == kind])
+        g = shapely.get_parts(shapely.union_all(geom_to_merc(g)))
+        label = "universidades" if kind == "college" else "áreas comerciais"
+        for cut, what in ((water_parts, "da água"), (aer, "dos aeroportos"), (parks, "dos parques"),
+                          (above, "das universidades")):
+            if len(cut) and len(g):
+                g = minus(g, cut, label, what)
+        com += list(g)
+        kinds += [kind] * len(g)
+        above = np.asarray(g, dtype=object)
+    carea = shapely.area(np.asarray(com, dtype=object)) * cos2
     L["commercial"] = Layer(com, [{"type": k, "kind": k, "area": float(a)} for k, a in zip(kinds, carea)])
 
     bpolys = geom_to_merc(bpolys_ll)
@@ -195,6 +196,22 @@ def fill_depth_gaps(layers, water_geoms, px):
         layers.append({"name": "ocean_foundations", "features": feats})
 
 
+def clip(g, box):
+    """Recorta no retângulo do tile. O GEOS às vezes falha em um polígono válido com um
+    retângulo específico ("LinearRing found 3"); esses são recortados um a um por interseção."""
+    try:
+        return shapely.clip_by_rect(g, *box)
+    except shapely.errors.GEOSException:
+        rect = shapely.box(*box)
+        out = np.empty(len(g), dtype=object)
+        for i, gg in enumerate(g):
+            try:
+                out[i] = shapely.clip_by_rect(gg, *box)
+            except shapely.errors.GEOSException:
+                out[i] = shapely.intersection(shapely.make_valid(gg), rect)
+        return out
+
+
 def render(task):
     z, x, y = task
     minx, miny, maxx, maxy = tile_bounds(z, x, y)
@@ -216,7 +233,7 @@ def render(task):
                 min_px = 4 if (name == "buildings" and z < 14) else 2
                 keep = shapely.area(g) >= (min_px * px) ** 2
                 idx, g = idx[keep], g[keep]
-            g = shapely.clip_by_rect(g, *qbox)
+            g = clip(g, qbox)
             g = shapely.simplify(g, px * (0.5 if z >= 14 else 1.0), preserve_topology=False)
             g = shapely.make_valid(g)
             if name in ("water", "ocean_foundations"):

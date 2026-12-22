@@ -108,6 +108,11 @@ goes into the building and water collision indexes.
   same way from the work addresses of each municipality (~1,500 jobs per point). Points follow
   neighbourhoods, are closer together where the city is denser, and parks, reservoirs and
   industrial areas stay empty of homes. Same totals, flows and OD calibration.
+  Map fixes: environmental protection areas where people live (APAs, such as the APA Jundiaí,
+  which covers the whole city of Jundiaí, and the APA Sistema Cantareira) are no longer drawn as
+  parks; only fully protected areas (state parks, ecological stations and the like) and national
+  forests are. Universities and commercial areas no longer overlap parks or each other (campuses
+  with lawns mapped as parks flickered).
 - **1.3.3**: Bus terminals as special demand: Tietê, Barra Funda, Jabaquara, Campinas and Sorocaba,
   with the most recent published boarding figures; 35 thousand trips/day from homes across the
   city (half of the boardings, as daily round trips). No fake residents: only trips from census

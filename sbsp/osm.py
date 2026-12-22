@@ -8,10 +8,16 @@ import config as C
 from .common import log
 
 ROAD_TYPES = set(C.ROAD_SPEEDS_KMH)
-PARK_LEISURE = {"park", "garden", "nature_reserve", "golf_course", "recreation_ground", "dog_park"}
+PARK_LEISURE = {"park", "garden", "golf_course", "recreation_ground", "dog_park"}
 PARK_LANDUSE = {"forest", "grass", "meadow", "cemetery", "recreation_ground", "village_green", "orchard"}
 PARK_NATURAL = {"wood", "scrub", "wetland", "grassland", "heath"}
 WATER_LANDUSE = {"reservoir", "basin"}
+# Áreas protegidas onde mora gente não são parque: a APA Jundiaí cobre a cidade inteira
+# de Jundiaí, a APA Sistema Cantareira cobre Mairiporã, Atibaia e Bragança. Ficam de fora
+# as de uso sustentável (categorias 5 e 6 da IUCN: APA, reserva de desenvolvimento
+# sustentável) e as zonas de amortecimento e tombamentos; as florestas nacionais ficam.
+LIVED_IN = re.compile(r"prote[çc][ãa]o ambiental|preserva[çc][ãa]o ambiental|\bapa\b|amortecimento|tombamento|"
+                      r"prote[çc][ãa]o especial|desenvolvimento sustent|extrativista|centro hist", re.I)
 PLACE_TYPES = {"city", "town", "suburb", "neighbourhood", "quarter"}
 KEYS = ("highway", "building", "aeroway", "landuse", "leisure", "natural", "waterway",
         "water", "amenity", "place", "boundary")
@@ -44,6 +50,14 @@ def building_height(tags):
     if lv and 0 < lv < 200:
         return lv * 3.2 + 1.0
     return None
+
+
+def protected_park(tags):
+    """Reserva ou área protegida que deve aparecer como parque (ver LIVED_IN)."""
+    title = f'{tags.get("protection_title", "")} {tags.get("name", "")}'
+    if LIVED_IN.search(title):
+        return False
+    return tags.get("protect_class") not in ("5", "6") or "floresta" in title.lower()
 
 
 def run():
@@ -131,7 +145,9 @@ def run():
             elif aw in ("runway", "taxiway"):
                 kind = "aeroway"
             elif t.get("leisure") in PARK_LEISURE or t.get("landuse") in PARK_LANDUSE \
-                    or t.get("natural") in PARK_NATURAL or t.get("boundary") in ("national_park", "protected_area"):
+                    or t.get("natural") in PARK_NATURAL \
+                    or ((t.get("leisure") == "nature_reserve" or t.get("boundary") in ("national_park", "protected_area"))
+                        and protected_park(t)):
                 kind = "park"
             elif t.get("landuse") in ("commercial", "retail"):
                 kind = "commercial"
